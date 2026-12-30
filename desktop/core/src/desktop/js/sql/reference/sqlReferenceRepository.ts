@@ -25,6 +25,7 @@ const KEYWORD_REFS: { [attr: string]: () => Promise<{ RESERVED_WORDS?: Set<strin
   generic: async () => import(/* webpackChunkName: "generic-ref" */ './generic/reservedKeywords'),
   hive: async () => import(/* webpackChunkName: "hive-ref" */ './hive/reservedKeywords'),
   impala: async () => import(/* webpackChunkName: "impala-ref" */ './impala/reservedKeywords'),
+  oracle: async () => import(/* webpackChunkName: "oracle-ref" */ './oracle/reservedKeywords'),
   postgresql: async () =>
     import(/* webpackChunkName: "generic-ref" */ './postgresql/reservedKeywords'),
   presto: async () => import(/* webpackChunkName: "generic-ref" */ './presto/reservedKeywords'),
@@ -40,6 +41,7 @@ const UDF_REFS: { [attr: string]: () => Promise<{ UDF_CATEGORIES?: UdfCategory[]
   generic: async () => import(/* webpackChunkName: "generic-ref" */ './generic/udfReference'),
   hive: async () => import(/* webpackChunkName: "hive-ref" */ './hive/udfReference'),
   impala: async () => import(/* webpackChunkName: "impala-ref" */ './impala/udfReference'),
+  oracle: async () => import(/* webpackChunkName: "oracle-ref" */ './oracle/udfReference'),
   pig: async () => import(/* webpackChunkName: "pig-ref" */ './pig/udfReference'),
   sparksql: async () => import(/* webpackChunkName: "sparksql-ref" */ './sparksql/udfReference')
 };

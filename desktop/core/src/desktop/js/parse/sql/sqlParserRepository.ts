@@ -27,6 +27,7 @@ const AUTOCOMPLETE_MODULES = {
   hive: () => import(/* webpackChunkName: "hive-parser" */ './hive/hiveAutocompleteParser'),
   impala: () => import(/* webpackChunkName: "impala-parser" */ './impala/impalaAutocompleteParser'),
   ksql: () => import(/* webpackChunkName: "ksql-parser" */ './ksql/ksqlAutocompleteParser'),
+  oracle: () => import(/* webpackChunkName: "oracle-parser" */ './oracle/oracleAutocompleteParser'),
   phoenix: () =>
     import(/* webpackChunkName: "phoenix-parser" */ './phoenix/phoenixAutocompleteParser'),
   presto: () => import(/* webpackChunkName: "presto-parser" */ './presto/prestoAutocompleteParser'),
@@ -41,6 +42,7 @@ const SYNTAX_MODULES = {
   hive: () => import(/* webpackChunkName: "hive-parser" */ './hive/hiveSyntaxParser'),
   impala: () => import(/* webpackChunkName: "impala-parser" */ './impala/impalaSyntaxParser'),
   ksql: () => import(/* webpackChunkName: "ksql-parser" */ './ksql/ksqlSyntaxParser'),
+  oracle: () => import(/* webpackChunkName: "oracle-parser" */ './oracle/oracleSyntaxParser'),
   phoenix: () => import(/* webpackChunkName: "phoenix-parser" */ './phoenix/phoenixSyntaxParser'),
   presto: () => import(/* webpackChunkName: "presto-parser" */ './presto/prestoSyntaxParser'),
   sparksql: () =>

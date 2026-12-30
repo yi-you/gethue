@@ -16,6 +16,7 @@
 
 import type { Connector } from 'config/types';
 import type { SqlReferenceProvider } from './reference/types';
+import genericAutocompleteParser from 'parse/sql/generic/genericAutocompleteParser';
 import sqlUtils from './sqlUtils';
 
 describe('sqlUtils.ts', () => {
@@ -57,6 +58,90 @@ describe('sqlUtils.ts', () => {
 
     it('should only append the closing quote when forced', async () => {
       expect(await quote('hive', true)).toEqual('hive"');
+    });
+  });
+
+  describe('backTickIfNeeded with Oracle', () => {
+    const oracleConnector = {
+      dialect: 'oracle',
+      dialect_properties: { sql_identifier_quote: '"' }
+    } as unknown as Connector;
+    const sqlReferenceProvider = {
+      getReservedKeywords: jest.fn().mockResolvedValue(new Set(['SELECT', 'TABLE']))
+    } as unknown as SqlReferenceProvider;
+
+    const quote = (identifier: string, forceAppendBacktick?: boolean) =>
+      sqlUtils.backTickIfNeeded(
+        oracleConnector,
+        identifier,
+        sqlReferenceProvider,
+        forceAppendBacktick
+      );
+
+    it('should use double quotes for Oracle', async () => {
+      expect(await quote('my-table')).toEqual('"my-table"');
+      expect(await quote('my col')).toEqual('"my col"');
+    });
+
+    it('should quote each part of a schema.table identifier', async () => {
+      expect(await quote('hr.employees')).toEqual('"hr"."employees"');
+      expect(await quote('hr.my table')).toEqual('"hr"."my table"');
+    });
+
+    it('should not quote an identifier that is already double quoted', async () => {
+      expect(await quote('"hive"')).toEqual('"hive"');
+      expect(await quote('"hive"."default"')).toEqual('"hive"."default"');
+    });
+
+    it('should quote reserved keywords and identifiers that start with a digit', async () => {
+      expect(await quote('table')).toEqual('"table"');
+      expect(await quote('1table')).toEqual('"1table"');
+    });
+
+    it('should not quote a plain identifier', async () => {
+      expect(await quote('orders')).toEqual('orders');
+    });
+
+    it('should only append the closing double quote when forced', async () => {
+      expect(await quote('hive', true)).toEqual('hive"');
+    });
+
+    it('should default to double quotes for Oracle without dialect properties', async () => {
+      const connector = { dialect: 'oracle' } as unknown as Connector;
+      expect(await sqlUtils.backTickIfNeeded(connector, 'my col', sqlReferenceProvider)).toEqual(
+        '"my col"'
+      );
+    });
+  });
+
+  describe('identifyPartials with double-quoted identifiers', () => {
+    it('should identify a partial double-quoted identifier', () => {
+      expect(genericAutocompleteParser.identifyPartials('SELECT * FROM "par', '')).toEqual({
+        backtickAfter: false,
+        backtickBefore: true,
+        left: 3,
+        right: 0
+      });
+    });
+
+    it('should include a closing double quote after the cursor', () => {
+      expect(
+        genericAutocompleteParser.identifyPartials('SELECT * FROM "par', 'sed_table"')
+      ).toEqual({
+        backtickAfter: true,
+        backtickBefore: true,
+        left: 3,
+        right: 9
+      });
+    });
+
+    it('should not treat a lone double quote as a partial identifier', () => {
+      expect(genericAutocompleteParser.identifyPartials('SELECT * FROM "', '')).toEqual({
+        backtickAfter: false,
+        backtickBefore: false,
+        left: 0,
+        right: 0
+      });
     });
   });
 });

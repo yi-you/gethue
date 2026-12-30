@@ -71,6 +71,7 @@ import HdfsAutocompleter from 'utils/hdfsAutocompleter';
 import SqlAutocompleter from 'sql/sqlAutocompleter';
 import sqlStatementsParser from 'parse/sqlStatementsParser'; // In search.ko and notebook.ko
 import hplsqlStatementsParser from 'parse/hplsqlStatementsParser';
+import plsqlStatementsParser from 'parse/plsqlStatementsParser';
 import HueFileEntry from 'doc/hueFileEntry';
 import HueDocument from 'doc/hueDocument';
 import { getLastKnownConfig, refreshConfig } from 'config/hueConfig';
@@ -117,6 +118,7 @@ window.sprintf = sprintf;
 window.SqlAutocompleter = SqlAutocompleter;
 window.sqlStatementsParser = sqlStatementsParser;
 window.hplsqlStatementsParser = hplsqlStatementsParser;
+window.plsqlStatementsParser = plsqlStatementsParser;
 window.sqlUtils = sqlUtils;
 window.createReactComponents = createReactComponents;
 

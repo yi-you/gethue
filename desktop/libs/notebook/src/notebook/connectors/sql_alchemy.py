@@ -568,15 +568,21 @@ class Assist(object):
       statement = "SELECT 'Hello World!'"
     else:
       column = '%(backticks)s%(column)s%(backticks)s' % {'backticks': self.backticks, 'column': column} if column else '*'
+      limit = 100
+      dialect_name = getattr(getattr(self.engine, 'dialect', None), 'name', None)
+      if dialect_name == 'oracle':
+        limit_clause = 'FETCH FIRST %(limit)s ROWS ONLY' % {'limit': limit}
+      else:
+        limit_clause = 'LIMIT %(limit)s' % {'limit': limit}
       statement = textwrap.dedent('''\
         SELECT %(column)s
         FROM %(backticks)s%(database)s%(backticks)s.%(backticks)s%(table)s%(backticks)s
-        LIMIT %(limit)s
+        %(limit_clause)s
         ''' % {
           'database': database,
           'table': table,
           'column': column,
-          'limit': 100,
+          'limit_clause': limit_clause,
           'backticks': self.backticks
       })
 

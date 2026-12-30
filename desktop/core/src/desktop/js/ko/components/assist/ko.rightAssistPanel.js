@@ -125,6 +125,7 @@ class RightAssistPanel {
         (this.connector().dialect === 'flink' ||
           this.connector().dialect === 'hive' ||
           this.connector().dialect === 'impala' ||
+          this.connector().dialect === 'oracle' ||
           this.connector().dialect === 'pig' ||
           this.connector().dialect === 'sparksql')
     );

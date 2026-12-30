@@ -80,7 +80,7 @@ export interface SqlExecutableRaw extends ExecutableRaw {
 }
 
 const BATCHABLE_STATEMENT_TYPES =
-  /ALTER|ANALYZE|WITH|REFRESH|CREATE|DELETE|DROP|GRANT|INSERT|INVALIDATE|LOAD|SET|TRUNCATE|UPDATE|FROM|UPSERT|USE/i;
+  /ALTER|ANALYZE|BEGIN|WITH|REFRESH|CREATE|DECLARE|DELETE|DROP|GRANT|INSERT|INVALIDATE|LOAD|SET|TRUNCATE|UPDATE|FROM|UPSERT|USE/i;
 const SELECT_END_REGEX = /([^;]*)([;]?[^;]*)/;
 const ERROR_REGEX = /line ([0-9]+)(:([0-9]+))?/i;
 const TABLE_DDL_REGEX =
@@ -456,10 +456,12 @@ export default class SqlExecutable {
 
   getStatement(): string {
     let statement = this.getRawStatement();
+    const dialect = this.executor.connector?.()?.dialect;
 
     if (
       this.parsedStatement.firstToken &&
       this.parsedStatement.firstToken.toLowerCase() === 'select' &&
+      dialect !== 'oracle' &&
       this.executor.defaultLimit &&
       !isNaN(this.executor.defaultLimit()) &&
       this.executor.defaultLimit() > 0 &&

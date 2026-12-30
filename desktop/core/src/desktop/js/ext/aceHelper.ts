@@ -29,6 +29,7 @@ import 'ext/ace/mode-impala';
 import 'ext/ace/mode-ksql';
 import 'ext/ace/mode-markdown';
 import 'ext/ace/mode-mysql';
+import 'ext/ace/mode-oracle';
 import 'ext/ace/mode-pgsql'
 import 'ext/ace/mode-phoenix';
 import 'ext/ace/mode-presto';
@@ -70,6 +71,7 @@ const DIALECT_ACE_MODE_MAPPING: { [dialect: string]: string } = {
   'impala': 'ace/mode/impala',
   'ksql': 'ace/mode/ksql',
   'mysql': 'ace/mode/mysql',
+  'oracle': 'ace/mode/oracle',
   'pgsq': 'ace/mode/pgsql',
   'phoenix': 'ace/mode/phoenix',
   'presto': 'ace/mode/presto',

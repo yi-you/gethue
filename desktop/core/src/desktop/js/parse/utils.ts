@@ -16,12 +16,15 @@
 
 import { Connector } from 'config/types';
 import hplsqlStatementsParser from 'parse/hplsqlStatementsParser';
+import plsqlStatementsParser from 'parse/plsqlStatementsParser';
 import sqlStatementsParser from 'parse/sqlStatementsParser';
 import { SqlStatementsParser } from './types';
 
 export const getStatementsParser = (connector: Connector): SqlStatementsParser => {
   if (connector && connector.dialect === 'hplsql') {
     return hplsqlStatementsParser as unknown as SqlStatementsParser;
+  } else if (connector && connector.dialect === 'oracle') {
+    return plsqlStatementsParser as unknown as SqlStatementsParser;
   } else {
     return sqlStatementsParser;
   }

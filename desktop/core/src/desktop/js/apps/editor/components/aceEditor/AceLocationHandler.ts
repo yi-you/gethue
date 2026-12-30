@@ -60,6 +60,7 @@ export const GET_ACTIVE_LOCATIONS_EVENT = 'get.active.editor.locations';
 
 const HIVE_DIALECT = 'hive';
 const IMPALA_DIALECT = 'impala';
+const ORACLE_DIALECT = 'oracle';
 const SPARKSQL_DIALECT = 'sparksql';
 
 const STATEMENT_COUNT_AROUND_ACTIVE = 10;
@@ -779,6 +780,7 @@ export default class AceLocationHandler implements Disposable {
       this.sqlSyntaxWorkerSub &&
       (this.getDialect() === IMPALA_DIALECT ||
         this.getDialect() === HIVE_DIALECT ||
+        this.getDialect() === ORACLE_DIALECT ||
         this.getDialect() === SPARKSQL_DIALECT)
     ) {
       const AceRange = ace.require('ace/range').Range;
@@ -1413,6 +1415,7 @@ export default class AceLocationHandler implements Disposable {
         if (
           this.getDialect() === IMPALA_DIALECT ||
           this.getDialect() === HIVE_DIALECT ||
+          this.getDialect() === ORACLE_DIALECT ||
           this.getDialect() === SPARKSQL_DIALECT
         ) {
           this.verifyExists(tokensToVerify, e.data.activeStatementLocations);

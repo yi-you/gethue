@@ -60,6 +60,7 @@ describe('sqlExecutable.js', () => {
       database: 'default',
       parsedStatement: statement,
       executor: mockExecutor({
+        connector: () => ({ id: 'test', dialect: dialect || '' }),
         defaultLimit: () => limit
       })
     });
@@ -77,6 +78,69 @@ describe('sqlExecutable.js', () => {
     const subject = createSubject(createParsedStatement(SELECT_STATEMENT, 'SELECT'));
 
     expect(subject.getStatement()).toEqual(SELECT_STATEMENT);
+  });
+
+  it('should not append LIMIT for Oracle connections', () => {
+    const subject = createSubject(createParsedStatement(SELECT_STATEMENT, 'SELECT'), 100, 'oracle');
+
+    expect(subject.getStatement()).toEqual(SELECT_STATEMENT);
+    expect(subject.getRawStatement()).toEqual(SELECT_STATEMENT);
+  });
+
+  it('should append LIMIT for non-Oracle connections', () => {
+    const subject = createSubject(createParsedStatement(SELECT_STATEMENT, 'SELECT'), 100, 'impala');
+
+    expect(subject.getStatement()).toEqual(SELECT_STATEMENT + ' LIMIT 100');
+    expect(subject.getRawStatement()).toEqual(SELECT_STATEMENT);
+  });
+
+  it('should preserve LIMIT injection with a trailing semicolon', () => {
+    const subject = createSubject(
+      createParsedStatement(SELECT_STATEMENT + ';', 'SELECT'),
+      100,
+      'impala'
+    );
+
+    expect(subject.getStatement()).toEqual(SELECT_STATEMENT + ' LIMIT 100;');
+  });
+
+  it('should append LIMIT when the executor has no connector', () => {
+    const subject = new SqlExecutable({
+      database: 'default',
+      parsedStatement: createParsedStatement(SELECT_STATEMENT, 'SELECT'),
+      executor: mockExecutor({
+        defaultLimit: () => 100
+      })
+    });
+
+    expect(subject.getStatement()).toEqual(SELECT_STATEMENT + ' LIMIT 100');
+  });
+
+  it('should treat Oracle PL/SQL blocks as batchable', () => {
+    const plsqlStatements = [
+      ['BEGIN NULL; END;', 'BEGIN'],
+      ['DECLARE v NUMBER; BEGIN NULL; END;', 'DECLARE'],
+      ['CREATE OR REPLACE PROCEDURE p AS BEGIN NULL; END;', 'CREATE']
+    ];
+    plsqlStatements.forEach(([statement, firstToken]) => {
+      const subject = createSubject(
+        createParsedStatement(statement, firstToken),
+        undefined,
+        'oracle'
+      );
+
+      expect(subject.canExecuteInBatch()).toBe(true);
+    });
+  });
+
+  it('should not treat Oracle SELECT as batchable', () => {
+    const subject = createSubject(
+      createParsedStatement(SELECT_STATEMENT, 'SELECT'),
+      undefined,
+      'oracle'
+    );
+
+    expect(subject.canExecuteInBatch()).toBe(false);
   });
 
   it('should set the correct status after successful execute', async () => {

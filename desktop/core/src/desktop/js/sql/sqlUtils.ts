@@ -270,8 +270,8 @@ export default {
     let quoteChar =
       (connector.dialect_properties && connector.dialect_properties.sql_identifier_quote) || '`';
 
-    // Use double quotes for Trino
-    if (connector.dialect === 'trino') {
+    // Use double quotes for Trino and Oracle
+    if (connector.dialect === 'trino' || connector.dialect === 'oracle') {
       quoteChar = '"';
     }
 

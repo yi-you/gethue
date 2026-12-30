@@ -668,7 +668,7 @@ CONNECTOR_TYPES = [
     'description': '',
     'properties': {
       'is_sql': True,
-      'sql_identifier_quote': '`',
+      'sql_identifier_quote': '"',
       'sql_identifier_comment_single': '--',
       'has_catalog': True,
       'has_database': True,
@@ -677,8 +677,8 @@ CONNECTOR_TYPES = [
       'has_optimizer_risks': True,
       'has_optimizer_values': True,
       'has_auto_limit': False,
-      'has_reference_language': False,
-      'has_reference_functions': False,
+      'has_reference_language': True,
+      'has_reference_functions': True,
       'has_use_statement': False,
     }
   },

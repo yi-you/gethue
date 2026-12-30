@@ -335,6 +335,28 @@ class TestApi(object):
             assert response['tables_meta'][0]['type'] == 'Table'
             assert response['tables_meta'][1]['type'] == 'View'
 
+  def test_assist_get_sample_data_oracle_limit(self):
+    for dialect_name, expected_limit in [('oracle', 'FETCH FIRST 100 ROWS ONLY'), ('mysql', 'LIMIT 100')]:
+      engine = Mock()
+      engine.dialect.name = dialect_name
+      result = Mock()
+      result.cursor = Mock(description=[])
+      result.fetchall.return_value = []
+      connection = Mock()
+      connection.execute.return_value = result
+      api = Mock()
+      api._create_connection.return_value = connection
+
+      Assist(Mock(), engine, '"', api=api).get_sample_data('HR', 'EMPLOYEES')
+
+      statement = connection.execute.call_args[0][0]
+      assert expected_limit in statement
+      if dialect_name == 'oracle':
+        assert 'LIMIT' not in statement
+      else:
+        assert 'FETCH FIRST' not in statement
+      connection.close.assert_called_once()
+
   def test_get_sample_data_table(self):
     snippet = Mock()
 
