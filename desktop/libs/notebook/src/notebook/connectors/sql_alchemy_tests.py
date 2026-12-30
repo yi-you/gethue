@@ -438,6 +438,17 @@ class TestDialects(object):
 
     assert data == 'SELECT *\nFROM "db1"."table1"\nLIMIT 1000\n'
 
+  def test_get_browse_query_oracle_limit(self):
+    interpreter = {
+      'name': 'oracle',
+      'dialect': 'oracle',
+      'options': {'url': 'oracle://'},
+      'dialect_properties': {'sql_identifier_quote': '"'}
+    }
+    data = SqlAlchemyApi(self.user, interpreter).get_browse_query(snippet=Mock(), database='HR', table='EMPLOYEES')
+
+    assert data == 'SELECT *\nFROM "HR"."EMPLOYEES"\nFETCH FIRST 1000 ROWS ONLY\n'
+
   def test_backticks_without_connectors(self):
     interpreter = {'name': 'hive', 'options': {'url': 'hive://'}}
     data = SqlAlchemyApi(self.user, interpreter).get_browse_query(snippet=Mock(), database='db1', table='table1')

@@ -544,6 +544,9 @@ def _split_oracle_statements(hql):
     if content:
       add_statement(content, stmt_start + len(content))
 
+  if not statements:
+    return [((0, 0), (0, len(hql) - 1), hql)]
+
   return statements
 
 

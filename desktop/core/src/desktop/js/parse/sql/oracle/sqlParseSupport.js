@@ -24,6 +24,52 @@ import {
   adjustForPartialBackticks
 } from 'parse/sql/sqlParseUtils';
 
+const isInsideDoubleQuotedIdentifier = cursorText => {
+  let inSingleQuote = false;
+  let inDoubleQuote = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = 0; i < cursorText.length; i++) {
+    const ch = cursorText[i];
+    const next = cursorText[i + 1];
+    if (inLineComment) {
+      if (ch === '\n' || ch === '\r') {
+        inLineComment = false;
+      }
+    } else if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i++;
+      }
+    } else if (inSingleQuote) {
+      if (ch === "'" && next === "'") {
+        i++;
+      } else if (ch === "'") {
+        inSingleQuote = false;
+      }
+    } else if (inDoubleQuote) {
+      if (ch === '"' && next === '"') {
+        i++;
+      } else if (ch === '"') {
+        inDoubleQuote = false;
+      }
+    } else if (ch === '-' && next === '-') {
+      inLineComment = true;
+      i++;
+    } else if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i++;
+    } else if (ch === "'") {
+      inSingleQuote = true;
+    } else if (ch === '"') {
+      inDoubleQuote = true;
+    }
+  }
+
+  return inDoubleQuote;
+};
+
 const initSqlParser = function (parser) {
   initSharedAutocomplete(parser);
 
@@ -91,22 +137,26 @@ const initSqlParser = function (parser) {
     }
   };
 
-  // Oracle uses double quotes for quoted identifiers. Keep the shared partial
-  // detection behaviour and treat an unclosed double quote like a backtick.
+  // Oracle uses double quotes for quoted identifiers. Treat an unclosed double
+  // quote like a backtick so partial identifiers with spaces are handled too.
   const originalIdentifyPartials = parser.identifyPartials;
   parser.identifyPartials = function (beforeCursor, afterCursor) {
     const result = originalIdentifyPartials.call(parser, beforeCursor, afterCursor);
+    if (!isInsideDoubleQuotedIdentifier(beforeCursor)) {
+      return result;
+    }
+
     const beforeMatch = beforeCursor.match(/[0-9a-zA-Z_]*$/);
     const beforePartial = beforeMatch ? beforeMatch[0] : '';
-    const beforePrefix = beforeCursor.substring(0, beforeCursor.length - beforePartial.length);
-    const doubleQuoteBefore = beforePartial.length > 0 && /"[^"]*$/.test(beforePrefix);
+    if (beforePartial.length > 0) {
+      result.backtickBefore = true;
+    }
+
     const afterMatch = afterCursor.match(/^[0-9a-zA-Z_]*/);
     const afterPartial = afterMatch ? afterMatch[0] : '';
     const afterSuffix = afterCursor.substring(afterPartial.length);
-    const doubleQuoteAfter = afterPartial.length > 0 && /^[^"]*"/.test(afterSuffix);
-    if (doubleQuoteBefore || doubleQuoteAfter) {
-      result.backtickBefore = result.backtickBefore || doubleQuoteBefore;
-      result.backtickAfter = result.backtickAfter || doubleQuoteAfter;
+    if (afterPartial.length > 0 && /^[^"]*"/.test(afterSuffix)) {
+      result.backtickAfter = true;
     }
     return result;
   };

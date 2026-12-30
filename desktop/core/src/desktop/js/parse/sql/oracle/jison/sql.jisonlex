@@ -387,7 +387,7 @@ ROW_NUMBER\s*\(                            { yy.lexer.unput('('); yytext = 'row_
 
 // Oracle double-quoted identifiers
 \"                                         { this.begin('backtickedValue'); return 'BACKTICK'; }
-<backtickedValue>(?:""|[^"])+              {
+<backtickedValue>(?:["]{2}|[^"])+            {
                                              if (parser.handleQuotedValueWithCursor(this, yytext, yylloc, '"')) {
                                                return 'PARTIAL_VALUE';
                                              }
@@ -399,10 +399,10 @@ ROW_NUMBER\s*\(                            { yy.lexer.unput('('); yytext = 'row_
 [nN]?[qQ]\'\[[^\]]*\]\'                   { return 'Q_QUOTED_VALUE'; }
 [nN]?[qQ]\'\{[^}]*\}\'                    { return 'Q_QUOTED_VALUE'; }
 [nN]?[qQ]\'\([^)]*\)\'                    { return 'Q_QUOTED_VALUE'; }
-[nN]?[qQ]\'\x3c[^\x3e]*\x3e\'               { return 'Q_QUOTED_VALUE'; }
+[nN]?[qQ]\'[<][^>]*[>]\'                   { return 'Q_QUOTED_VALUE'; }
 [nN]\'                                     { this.begin('singleQuotedValue'); return 'SINGLE_QUOTE'; }
 \'                                         { this.begin('singleQuotedValue'); return 'SINGLE_QUOTE'; }
-<singleQuotedValue>(?:''|[^'])+            {
+<singleQuotedValue>(?:[']{2}|[^'])+          {
                                              if (parser.handleQuotedValueWithCursor(this, yytext, yylloc, '\'')) {
                                                return 'PARTIAL_VALUE';
                                              }

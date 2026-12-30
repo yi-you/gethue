@@ -235,7 +235,12 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT * FROM t WHERE /*+ hint */ x = 1;',
     "SELECT 'a' || 'b' AS c FROM dual;",
     "SELECT '''' FROM dual;",
-    "SELECT '''', q'[']', N'''', nq'[']' FROM dual;"
+    "SELECT '''', q'[']', N'''', nq'[']' FROM dual;",
+    "SELECT * FROM emp WHERE ename = 'O''Brien';",
+    "SELECT 'it''s' AS c FROM dual;",
+    "SELECT N'it''s' AS c FROM dual;",
+    'SELECT "My""Table".col FROM "My""Table";',
+    "SELECT q'<Hello; World>' AS c FROM dual;"
   ]);
 
   assertValidStatements('CREATE TABLE', [

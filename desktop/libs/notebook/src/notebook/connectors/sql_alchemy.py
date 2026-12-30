@@ -510,14 +510,16 @@ class SqlAlchemyApi(Api):
 
   @query_error_handler
   def get_browse_query(self, snippet, database, table, partition_spec=None):
+    limit_clause = 'FETCH FIRST 1000 ROWS ONLY' if self.interpreter.get('dialect') == 'oracle' else 'LIMIT 1000'
     return textwrap.dedent('''\
       SELECT *
       FROM %(backticks)s%(database)s%(backticks)s.%(backticks)s%(table)s%(backticks)s
-      LIMIT 1000
+      %(limit_clause)s
       ''' % {
         'database': database,
         'table': table,
-        'backticks': self.backticks
+        'backticks': self.backticks,
+        'limit_clause': limit_clause
     })
 
   def _get_column_type_name(self, col):

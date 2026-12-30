@@ -239,6 +239,12 @@ describe('oracleAutocompleteParser.js', () => {
         }
       });
     });
+
+    it('should not append a quote for columns after a closed double quoted identifier', () => {
+      const result = oracleAutocompleteParser.parseSql('SELECT * FROM "My Table" WHERE ena', '', false);
+
+      expect(result.suggestColumns.appendBacktick).toBeUndefined();
+    });
   });
 
   describe('Error Handling', () => {

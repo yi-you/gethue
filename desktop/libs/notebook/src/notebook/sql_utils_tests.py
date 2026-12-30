@@ -86,6 +86,21 @@ def test_split_statements_oracle_sql():
   ] == _statements('SELECT 1 FROM dual; SELECT 2 FROM dual;')
 
 
+def test_split_statements_oracle_semicolon_only():
+  assert [((0, 0), (0, 0), ';')] == split_statements(';', 'oracle')
+  assert [((0, 0), (0, 0), '/')] == split_statements('/', 'oracle')
+  assert [((0, 0), (0, 2), ' ; ')] == split_statements(' ; ', 'oracle')
+
+  should_close, resp = get_current_statement({
+    'statement': ';',
+    'dialect': 'oracle',
+    'result': {'handle': {}},
+  })
+  assert should_close is False
+  assert resp['statement'] == ';'
+  assert resp['statements_count'] == 1
+
+
 def test_split_statements_oracle_plsql_anonymous_block():
   assert [
     ((0, 0), (0, 16), 'BEGIN NULL; END;'),
