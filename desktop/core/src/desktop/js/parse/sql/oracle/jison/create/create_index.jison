@@ -34,7 +34,7 @@ IndexColumnList
  ;
 
 IndexColumn
- : ColumnReference OptionalAscOrDesc
+ : ValueExpression OptionalAscOrDesc
  ;
 
 OptionalIndexProperties
@@ -168,8 +168,8 @@ IndexColumnList_EDIT
  ;
 
 IndexColumn_EDIT
- : ColumnReference_EDIT OptionalAscOrDesc
- | ColumnReference 'CURSOR' OptionalAscOrDesc
+ : ValueExpression_EDIT OptionalAscOrDesc
+ | ValueExpression 'CURSOR' OptionalAscOrDesc
    {
      parser.suggestKeywords(['ASC', 'DESC']);
    }

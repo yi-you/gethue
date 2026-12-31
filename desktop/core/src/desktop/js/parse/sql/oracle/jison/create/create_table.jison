@@ -401,9 +401,16 @@ PartitionedBy
 
 PartitionMethod
  : 'RANGE' ParenthesizedColumnList ParenthesizedRangePartitionList
+ | 'RANGE' ParenthesizedColumnList SubPartitionedBy ParenthesizedRangePartitionList
  | 'LIST' ParenthesizedColumnList ParenthesizedListPartitionList
+ | 'LIST' ParenthesizedColumnList SubPartitionedBy ParenthesizedListPartitionList
  | 'HASH' ParenthesizedColumnList OptionalHashPartitions
  | 'HASH' ParenthesizedColumnList ParenthesizedHashPartitionList
+ ;
+
+// Composite partitioning, e.g. PARTITION BY RANGE (id) SUBPARTITION BY HASH (id) SUBPARTITIONS 2
+SubPartitionedBy
+ : 'SUBPARTITION' 'BY' 'HASH' ParenthesizedColumnList 'SUBPARTITIONS' UnsignedNumericLiteral
  ;
 
 ParenthesizedHashPartitionList

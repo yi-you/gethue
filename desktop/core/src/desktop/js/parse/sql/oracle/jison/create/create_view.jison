@@ -25,6 +25,22 @@ DataDefinition_EDIT
 ViewDefinition
  : 'CREATE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier OptionalParenthesizedViewColumnList 'AS' QuerySpecification OptionalWithReadOnly
  | 'CREATE' 'OR' 'REPLACE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier OptionalParenthesizedViewColumnList 'AS' QuerySpecification OptionalWithReadOnly
+ | 'CREATE' 'OR' 'REPLACE' OptionalViewAttributes 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier OptionalParenthesizedViewColumnList 'AS' QuerySpecification OptionalWithReadOnly
+ | 'CREATE' OptionalViewAttributes 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier OptionalParenthesizedViewColumnList 'AS' QuerySpecification OptionalWithReadOnly
+ ;
+
+// [EDITIONABLE | NONEDITIONABLE] [FORCE | NOFORCE]
+OptionalViewAttributes
+ : 'FORCE'
+ | 'NOFORCE'
+ | 'EDITIONABLE' OptionalForceOrNoForce
+ | 'NONEDITIONABLE' OptionalForceOrNoForce
+ ;
+
+OptionalForceOrNoForce
+ :
+ | 'FORCE'
+ | 'NOFORCE'
  ;
 
 OptionalWithReadOnly

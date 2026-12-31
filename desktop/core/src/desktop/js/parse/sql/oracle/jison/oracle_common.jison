@@ -118,9 +118,38 @@ ReturningTarget
  | RegularOrBacktickedIdentifier
  ;
 
-OptionalPivotClause
+// Clauses that can follow a table reference and its alias. A single optional
+// nonterminal avoids additional reduce/reduce conflicts between nullable clauses.
+OptionalTableClause
  :
  | PivotClause
+ | SampleClause
+ | VersionsClause
+ ;
+
+// Extends the generic join condition with USING (column list)
+OptionalJoinCondition
+ : 'USING' '(' UsingColList ')'
+ ;
+
+SampleClause
+ : 'SAMPLE' '(' UnsignedNumericLiteral ')'
+ | 'SAMPLE' 'BLOCK' '(' UnsignedNumericLiteral ')' 'SEED' '(' UnsignedNumericLiteral ')'
+ ;
+
+VersionsClause
+ : 'VERSIONS' 'BETWEEN' FlashbackKind FlashbackValue 'BETWEEN_AND' FlashbackValue
+ ;
+
+FlashbackKind
+ : 'TIMESTAMP'
+ | 'SCN'
+ ;
+
+FlashbackValue
+ : ValueExpression
+ | 'MINVALUE'
+ | 'MAXVALUE'
  ;
 
 OptionalPivotAlias
@@ -130,10 +159,12 @@ OptionalPivotAlias
 
 PivotAggregation
  : ValueExpression OptionalPivotAlias
+ | '(' ColumnReferenceList ')'
  ;
 
 PivotInValue
  : ValueExpression OptionalPivotAlias
+ | ParenthesizedValueExpressionList
  ;
 
 PivotInValueList

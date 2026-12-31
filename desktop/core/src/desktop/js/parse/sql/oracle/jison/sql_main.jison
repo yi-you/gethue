@@ -183,6 +183,12 @@ NonReservedKeyword
  | 'USAGE'
  | 'ONLINE'
  | 'OBJECT'
+ | 'BLOCK'
+ | 'MOVE'
+ | 'SCN'
+ | 'SEED'
+ | 'SUBPARTITION'
+ | 'SUBPARTITIONS'
  ;
 
 RegularIdentifier
@@ -768,6 +774,10 @@ DerivedColumnChain_EDIT
 
 ColumnIdentifier
  : RegularOrBacktickedIdentifier                                                                               -> { identifier: { name: $1 }, location: @1 }
+ // SAMPLE and VERSIONS are not reserved keywords but only usable as column names, they would
+ // otherwise be taken for a table alias in "FROM t SAMPLE (...)".
+ | 'SAMPLE'                                                                                                    -> { identifier: { name: $1 }, location: @1 }
+ | 'VERSIONS'                                                                                                  -> { identifier: { name: $1 }, location: @1 }
  ;
 
 PartialBacktickedIdentifierOrPartialCursor
@@ -1116,7 +1126,7 @@ JoinedTable_EDIT
  ;
 
 TablePrimary
- : TableOrQueryName OptionalCorrelationName OptionalPivotClause
+ : TableOrQueryName OptionalCorrelationName OptionalTableClause
    {
      $$ = {
        primary: $1
@@ -1139,7 +1149,7 @@ TablePrimary
        $$.suggestKeywords = keywords;
      }
    }
- | DerivedTable OptionalCorrelationName OptionalPivotClause
+ | DerivedTable OptionalCorrelationName OptionalTableClause
    {
      $$ = {
        primary: $1
@@ -1345,6 +1355,11 @@ OptionalCorrelationName
  | QuotedValue                          -> { alias: $1, location: @1 }
  | 'AS' RegularOrBacktickedIdentifier  -> { alias: $2, location: @2 }
  | 'AS' QuotedValue                    -> { alias: $2, location: @2 }
+ | 'AS' 'OF' FlashbackKind ValueExpression
+   {
+     // Flashback query clause, not a correlation name.
+     $$ = undefined;
+   }
  ;
 
 OptionalCorrelationName_EDIT

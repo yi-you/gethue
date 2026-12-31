@@ -89,7 +89,7 @@ const initSqlParser = function (parser) {
     if (identifier === 'CREATE') {
       if (/CREATE\s+(OR\s+REPLACE\s+)?(GLOBAL\s+TEMPORARY\s+)?TABLE/i.test(text)) {
         loc.identifier = 'CREATE TABLE';
-      } else if (/CREATE\s+(OR\s+REPLACE\s+)?(FORCE\s+|NOFORCE\s+)?VIEW/i.test(text)) {
+      } else if (/CREATE\s+(OR\s+REPLACE\s+)?((EDITIONABLE|NONEDITIONABLE)\s+)?(FORCE\s+|NOFORCE\s+)?VIEW/i.test(text)) {
         loc.identifier = 'CREATE VIEW';
       } else if (/CREATE\s+(UNIQUE\s+|BITMAP\s+)?INDEX/i.test(text)) {
         loc.identifier = 'CREATE INDEX';

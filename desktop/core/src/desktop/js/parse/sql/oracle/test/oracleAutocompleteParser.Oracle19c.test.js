@@ -214,7 +214,9 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT * FROM sales UNPIVOT INCLUDE NULLS (amount FOR month IN (jan, feb));',
     'SELECT * FROM sales UNPIVOT EXCLUDE NULLS (amount FOR month IN (jan, feb));',
     'SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1 AS jan, 2 AS feb));',
-    'SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1, 2)) WHERE amount > 0;'
+    'SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1, 2)) WHERE amount > 0;',
+    'SELECT * FROM sales PIVOT (SUM(amount) FOR (month, year) IN ((1, 2)));',
+    'SELECT * FROM sales UNPIVOT ((amount, qty) FOR month IN ((1, 2), (3, 4)));'
   ]);
 
   assertValidStatements('(+) outer join', [
@@ -225,7 +227,8 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT e.ename, d.dname FROM emp e, dept d WHERE e.deptno(+) = d.deptno;',
     'SELECT * FROM a, b, c WHERE a.id = b.id(+) AND b.id = c.id(+);',
     'SELECT * FROM a JOIN b ON a.x = b.x(+);',
-    'SELECT * FROM a, b WHERE a.id = b.id(+) ORDER BY a.id;'
+    'SELECT * FROM a, b WHERE a.id = b.id(+) ORDER BY a.id;',
+    'SELECT * FROM a JOIN b USING (x);'
   ]);
 
   assertValidStatements('Expressions', [
@@ -240,7 +243,18 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     "SELECT EXTRACT(HOUR FROM TIMESTAMP '2020-01-01 00:00:00') FROM dual;",
     'SELECT * FROM t ORDER BY x NULLS LAST, y NULLS FIRST;',
     'SELECT * FROM t ORDER BY x ASC NULLS FIRST;',
-    'SELECT * FROM t ORDER BY x DESC NULLS LAST;'
+    'SELECT * FROM t ORDER BY x DESC NULLS LAST;',
+    'SELECT * FROM t WHERE (x, y) = ((1, 2));',
+    'SELECT * FROM t WHERE (x, y) IN (SELECT a, b FROM s);',
+    'SELECT * FROM t WHERE (x, y) IN ((1, 2), (3, 4));'
+  ]);
+
+  assertValidStatements('Sampling and flashback queries', [
+    'SELECT * FROM t SAMPLE(10);',
+    'SELECT * FROM t SAMPLE BLOCK (10) SEED (42);',
+    "SELECT * FROM t AS OF TIMESTAMP SYSTIMESTAMP - INTERVAL '1' DAY;",
+    'SELECT * FROM t AS OF SCN 12345;',
+    'SELECT * FROM t VERSIONS BETWEEN TIMESTAMP MINVALUE AND MAXVALUE;'
   ]);
 
   assertValidStatements('Lexical elements', [
@@ -295,6 +309,7 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     "CREATE TABLE t (id NUMBER, region VARCHAR2(10)) PARTITION BY LIST (region) (PARTITION p1 VALUES ('A', 'B'), PARTITION p2 VALUES (DEFAULT));",
     'CREATE TABLE t (id NUMBER) PARTITION BY HASH (id) PARTITIONS 4;',
     'CREATE TABLE t (id NUMBER) PARTITION BY HASH (id) (PARTITION p1, PARTITION p2);',
+    'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) SUBPARTITION BY HASH (id) SUBPARTITIONS 2 (PARTITION p1 VALUES LESS THAN (10));',
     'CREATE GLOBAL TEMPORARY TABLE t (id NUMBER) ON COMMIT PRESERVE ROWS;',
     'CREATE GLOBAL TEMPORARY TABLE t (id NUMBER) ON COMMIT DELETE ROWS;',
     'CREATE TABLE t AS SELECT * FROM s;',
@@ -318,6 +333,10 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'ALTER TABLE t ADD (c1 NUMBER GENERATED ALWAYS AS IDENTITY);',
     'ALTER TABLE t MODIFY (c1 VARCHAR2(20));',
     'ALTER TABLE t MODIFY (c1 VARCHAR2(20) DEFAULT 0 NOT NULL);',
+    'ALTER TABLE t MODIFY c1 NOT NULL;',
+    'ALTER TABLE t MODIFY c1 DEFAULT 0;',
+    'ALTER TABLE t ENABLE PRIMARY KEY;',
+    'ALTER TABLE t MOVE TABLESPACE users;',
     'ALTER TABLE t DROP COLUMN c1;',
     'ALTER TABLE t DROP (c1, c2);',
     'ALTER TABLE t DROP CONSTRAINT pk;',
@@ -341,7 +360,14 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'CREATE OR REPLACE VIEW v (a, b) AS SELECT a, b FROM t WITH READ ONLY;',
     'CREATE VIEW v AS SELECT * FROM t;',
     'CREATE OR REPLACE VIEW v AS SELECT * FROM t;',
+    'CREATE OR REPLACE FORCE VIEW v AS SELECT * FROM t;',
+    'CREATE OR REPLACE NOFORCE VIEW v AS SELECT * FROM t;',
+    'CREATE FORCE VIEW v AS SELECT * FROM t;',
+    'CREATE OR REPLACE EDITIONABLE VIEW v AS SELECT * FROM t;',
+    'CREATE OR REPLACE NONEDITIONABLE VIEW v AS SELECT * FROM t;',
     'CREATE UNIQUE INDEX idx ON t (a, b) TABLESPACE users;',
+    'CREATE UNIQUE INDEX idx ON t (CASE WHEN a > 0 THEN 1 ELSE 0 END);',
+    'CREATE INDEX idx ON t (UPPER(a));',
     'CREATE INDEX idx ON t (a ASC, b DESC);',
     'CREATE BITMAP INDEX idx ON t (a);',
     'CREATE UNIQUE INDEX idx ON t (a) ONLINE;',
@@ -366,6 +392,8 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'GRANT UPDATE (a) ON t TO u;',
     'REVOKE SELECT ON t FROM u;',
     'REVOKE SELECT ON t FROM u CASCADE CONSTRAINTS;',
+    'GRANT SELECT ON t TO PUBLIC;',
+    'REVOKE SELECT ON t FROM PUBLIC;',
     'ALTER SESSION SET NLS_DATE_FORMAT = \'YYYY-MM-DD\';',
     'ALTER SESSION SET CURRENT_SCHEMA = scott;',
     'ALTER SESSION SET ISOLATION_LEVEL SERIALIZABLE;',
@@ -2009,72 +2037,6 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
   // here (skipped) so the gaps are traceable, see the Oracle 19c coverage audit report.
   // ---------------------------------------------------------------------------------------
   describe.skip('Known gaps (see report)', () => {
-    describe('Parsing errors: PIVOT / UNPIVOT', () => {
-      it('should parse a multi-column PIVOT / UNPIVOT column list', () => {
-        assertValidStatement('SELECT * FROM sales PIVOT (SUM(amount) FOR (month, year) IN ((1, 2)));');
-        assertValidStatement('SELECT * FROM sales UNPIVOT ((amount, qty) FOR month IN ((1, 2), (3, 4)));');
-      });
-    });
-
-    describe('Parsing errors: SELECT', () => {
-      it('should parse JOIN ... USING', () => {
-        assertValidStatement('SELECT * FROM a JOIN b USING (x);');
-      });
-
-      it('should parse multi-column (x, y) expressions', () => {
-        assertValidStatement('SELECT * FROM t WHERE (x, y) = ((1, 2));');
-        assertValidStatement('SELECT * FROM t WHERE (x, y) IN (SELECT a, b FROM s);');
-        assertValidStatement('SELECT * FROM t WHERE (x, y) IN ((1, 2), (3, 4));');
-      });
-
-      it('should parse SAMPLE clauses', () => {
-        assertValidStatement('SELECT * FROM t SAMPLE(10);');
-        assertValidStatement('SELECT * FROM t SAMPLE BLOCK (10) SEED (42);');
-      });
-
-      it('should parse flashback queries', () => {
-        assertValidStatement("SELECT * FROM t AS OF TIMESTAMP SYSTIMESTAMP - INTERVAL '1' DAY;");
-        assertValidStatement('SELECT * FROM t VERSIONS BETWEEN TIMESTAMP MINVALUE AND MAXVALUE;');
-      });
-    });
-
-    describe('Parsing errors: DDL', () => {
-      it('should parse CREATE [OR REPLACE] [FORCE|NOFORCE] VIEW', () => {
-        assertValidStatement('CREATE OR REPLACE FORCE VIEW v AS SELECT * FROM t;');
-        assertValidStatement('CREATE OR REPLACE NOFORCE VIEW v AS SELECT * FROM t;');
-        assertValidStatement('CREATE FORCE VIEW v AS SELECT * FROM t;');
-        assertValidStatement('CREATE VIEW v AS SELECT * FROM t;');
-      });
-
-      it('should parse CREATE OR REPLACE EDITIONABLE / NONEDITIONABLE VIEW', () => {
-        assertValidStatement('CREATE OR REPLACE EDITIONABLE VIEW v AS SELECT * FROM t;');
-        assertValidStatement('CREATE OR REPLACE NONEDITIONABLE VIEW v AS SELECT * FROM t;');
-      });
-
-      it('should parse composite partitioning (SUBPARTITION BY)', () => {
-        assertValidStatement(
-          'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) SUBPARTITION BY HASH (id) SUBPARTITIONS 2 (PARTITION p1 VALUES LESS THAN (10));'
-        );
-      });
-
-      it('should parse ALTER TABLE MODIFY without a datatype, ENABLE PRIMARY KEY and MOVE', () => {
-        assertValidStatement('ALTER TABLE t MODIFY c1 NOT NULL;');
-        assertValidStatement('ALTER TABLE t MODIFY c1 DEFAULT 0;');
-        assertValidStatement('ALTER TABLE t ENABLE PRIMARY KEY;');
-        assertValidStatement('ALTER TABLE t MOVE TABLESPACE users;');
-      });
-
-      it('should parse function based indexes', () => {
-        assertValidStatement('CREATE UNIQUE INDEX idx ON t (CASE WHEN a > 0 THEN 1 ELSE 0 END);');
-        assertValidStatement('CREATE INDEX idx ON t (UPPER(a));');
-      });
-
-      it('should parse GRANT ... TO PUBLIC', () => {
-        assertValidStatement('GRANT SELECT ON t TO PUBLIC;');
-        assertValidStatement('REVOKE SELECT ON t FROM PUBLIC;');
-      });
-    });
-
     describe('Location errors', () => {
       // The statement type refinement only gets a 20 character window (lexer.upcomingInput())
       // so "CREATE OR REPLACE VIEW / SYNONYM / PROCEDURE ..." falls back to CREATE TABLE.

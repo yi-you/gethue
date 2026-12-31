@@ -272,6 +272,16 @@
 'MINUTE'                                    { return 'MINUTE'; }
 'SECOND'                                    { return 'SECOND'; }
 
+// Sampling, flashback and composite partitioning keywords
+'BLOCK'                                     { return 'BLOCK'; }
+'MOVE'                                      { return 'MOVE'; }
+'SAMPLE'                                    { return 'SAMPLE'; }
+'SCN'                                       { return 'SCN'; }
+'SEED'                                      { return 'SEED'; }
+'SUBPARTITION'                              { return 'SUBPARTITION'; }
+'SUBPARTITIONS'                             { return 'SUBPARTITIONS'; }
+'VERSIONS'                                  { return 'VERSIONS'; }
+
 // PL/SQL keywords
 'AUTONOMOUS_TRANSACTION'                   { return 'AUTONOMOUS_TRANSACTION'; }
 'BODY'                                     { return 'BODY'; }

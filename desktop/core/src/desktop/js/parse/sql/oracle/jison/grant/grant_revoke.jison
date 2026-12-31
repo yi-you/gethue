@@ -83,7 +83,9 @@ OptionalPrivilegeColumns
 
 GranteeList
  : RegularOrBacktickedIdentifier
+ | 'PUBLIC'
  | GranteeList ',' RegularOrBacktickedIdentifier
+ | GranteeList ',' 'PUBLIC'
  ;
 
 OptionalWithGrantOption

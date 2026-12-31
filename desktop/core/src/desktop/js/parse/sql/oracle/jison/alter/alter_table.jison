@@ -31,7 +31,7 @@ AlterTable_EDIT
  | AlterTableLeftSide_EDIT AlterTableActionList
  | AlterTableLeftSide 'CURSOR'
    {
-     parser.suggestKeywords(['ADD', 'MODIFY', 'DROP', 'RENAME', 'ENABLE', 'DISABLE', 'SET']);
+     parser.suggestKeywords(['ADD', 'MODIFY', 'DROP', 'RENAME', 'ENABLE', 'DISABLE', 'SET', 'MOVE']);
    }
  | AlterTableLeftSide AlterTableActionList_EDIT
  | AlterTableLeftSide AlterTableActionList 'CURSOR'
@@ -76,6 +76,8 @@ AlterTableAction
  | 'ADD' TableConstraint
  | 'MODIFY' ParenthesizedColumnSpecificationList
  | 'MODIFY' ColumnSpecification
+ | 'MODIFY' ColumnIdentifier OptionalColumnOptions
+ | 'MOVE' 'TABLESPACE' RegularOrBacktickedIdentifier
  | 'DROP' 'COLUMN' ColumnIdentifier OptionalDropCascade
  | 'DROP' '(' ColumnList ')' OptionalDropCascade
  | 'DROP' 'CONSTRAINT' RegularOrBacktickedIdentifier OptionalDropCascade
@@ -86,6 +88,7 @@ AlterTableAction
  | 'RENAME' 'CONSTRAINT' RegularOrBacktickedIdentifier 'TO' RegularOrBacktickedIdentifier
  | 'RENAME' 'TO' SchemaQualifiedTableIdentifier
  | 'ENABLE' 'CONSTRAINT' RegularOrBacktickedIdentifier
+ | 'ENABLE' 'PRIMARY' 'KEY'
  | 'DISABLE' 'CONSTRAINT' RegularOrBacktickedIdentifier OptionalDropCascade
  | 'ENABLE' 'ALL' 'TRIGGERS'
  | 'DISABLE' 'ALL' 'TRIGGERS'
@@ -157,7 +160,15 @@ AlterTableAction_EDIT
    }
  | 'ENABLE' 'CURSOR'
    {
-     parser.suggestKeywords(['CONSTRAINT', 'ALL TRIGGERS']);
+     parser.suggestKeywords(['CONSTRAINT', 'PRIMARY KEY', 'ALL TRIGGERS']);
+   }
+ | 'ENABLE' 'PRIMARY' 'CURSOR'
+   {
+     parser.suggestKeywords(['KEY']);
+   }
+ | 'MOVE' 'CURSOR'
+   {
+     parser.suggestKeywords(['TABLESPACE']);
    }
  | 'DISABLE' 'CURSOR'
    {

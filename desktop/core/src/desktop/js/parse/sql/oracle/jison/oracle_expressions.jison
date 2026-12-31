@@ -294,3 +294,30 @@ LikeRightPart_EDIT
  : 'LIKE' ValueExpression 'ESCAPE' ValueExpression_EDIT
  | 'LIKE' ValueExpression 'ESCAPE' PartialBacktickedOrCursor
  ;
+
+// Multi-column expressions: (x, y) = (1, 2), (x, y) IN (SELECT ...), (x, y) IN ((1, 2), (3, 4))
+ValueExpression
+ : ParenthesizedValueExpressionList MultiColumnRightPart
+   {
+     $$ = { types: [ 'BOOLEAN' ] };
+   }
+ ;
+
+MultiColumnRightPart
+ : '=' '(' ParenthesizedValueExpressionList ')'
+ | 'IN' '(' TableSubQueryInner ')'
+ | 'NOT' 'IN' '(' TableSubQueryInner ')'
+ | 'IN' '(' MultiColumnInValueList ')'
+ | 'NOT' 'IN' '(' MultiColumnInValueList ')'
+ ;
+
+MultiColumnInValueList
+ : ParenthesizedValueExpressionList
+ | MultiColumnInValueList ',' ParenthesizedValueExpressionList
+ ;
+
+// Shared by the multi-column expressions and PIVOT IN ( ...) so the parser has a single
+// reduction for "(expr, expr)".
+ParenthesizedValueExpressionList
+ : '(' ValueExpression ',' ValueExpressionList ')'
+ ;
