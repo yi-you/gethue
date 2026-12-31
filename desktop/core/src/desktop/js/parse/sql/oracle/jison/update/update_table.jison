@@ -36,6 +36,10 @@ UpdateStatement_EDIT
    {
      parser.suggestKeywords([ 'WHERE', 'RETURNING' ]);
    }
+ | 'UPDATE' TargetTable 'SET' SetClauseList OptionalFromJoinedTable WhereClause 'CURSOR' OptionalReturningClause
+   {
+     parser.suggestKeywords([ 'RETURNING' ]);
+   }
  | 'UPDATE' TargetTable 'CURSOR'
    {
      parser.suggestKeywords([ 'SET' ]);

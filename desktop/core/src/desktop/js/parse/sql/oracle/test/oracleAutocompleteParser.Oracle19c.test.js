@@ -898,6 +898,63 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
       });
     });
 
+    it('should suggest INTO for "INSERT ALL WHEN a > 0 THEN |" and after an ELSE', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT ALL WHEN a > 0 THEN ',
+        afterCursor: '',
+        containsKeywords: ['INTO'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor: 'INSERT ALL WHEN a > 0 THEN INTO t VALUES (1) ELSE ',
+        afterCursor: '',
+        containsKeywords: ['INTO'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest ELSE / INTO / SELECT / WHEN after an INSERT ALL WHEN branch', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT ALL WHEN a > 0 THEN INTO t VALUES (1) ',
+        afterCursor: '',
+        containsKeywords: ['ELSE', 'INTO', 'SELECT', 'WHEN'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest SELECT / VALUES / WITH after an INSERT column list and ( after VALUES', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT INTO t (a) ',
+        afterCursor: '',
+        containsKeywords: ['SELECT', 'VALUES', 'WITH'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor: 'INSERT INTO t (a) VALUES ',
+        afterCursor: '',
+        containsKeywords: ['('],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor: 'INSERT INTO t VALUES ',
+        afterCursor: '',
+        containsKeywords: ['('],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
     it('should suggest tables for "INSERT ALL INTO t (a) VALUES (1) INTO |"', () => {
       assertAutoComplete({
         beforeCursor: 'INSERT ALL INTO t (a) VALUES (1) INTO ',
@@ -1009,6 +1066,104 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
         containsKeywords: ['WHEN', 'WHERE', 'DELETE'],
         expectedResult: {
           lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest remaining keywords for MERGE clauses', () => {
+      assertAutoComplete({
+        beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE ',
+        afterCursor: '',
+        containsKeywords: ['SET'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN NOT MATCHED THEN INSERT (a) ',
+        afterCursor: '',
+        containsKeywords: ['VALUES'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor:
+          'MERGE INTO t USING s ON (t.id = s.id) WHEN NOT MATCHED THEN INSERT (a) VALUES ',
+        afterCursor: '',
+        containsKeywords: ['('],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor:
+          'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = 1 DELETE ',
+        afterCursor: '',
+        containsKeywords: ['WHERE'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor:
+          'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = 1 WHERE s.a > 0 ',
+        afterCursor: '',
+        containsKeywords: ['DELETE', 'WHEN'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor:
+          'MERGE INTO t USING s ON (t.id = s.id) WHEN NOT MATCHED THEN INSERT (a) VALUES (1) ',
+        afterCursor: '',
+        containsKeywords: ['WHEN', 'WHERE'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest columns and functions inside MERGE WHERE clauses', () => {
+      const updateWhere = oracleAutocompleteParser.parseSql(
+        'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = 1 WHERE ',
+        '',
+        false
+      );
+      expect(updateWhere.suggestKeywords.map(keyword => keyword.value)).toEqual(
+        expect.arrayContaining(['EXISTS', 'NOT EXISTS'])
+      );
+      expect(updateWhere.suggestColumns).toBeDefined();
+      expect(updateWhere.suggestFunctions).toBeDefined();
+
+      const deleteWhere = oracleAutocompleteParser.parseSql(
+        'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = 1 DELETE WHERE ',
+        '',
+        false
+      );
+      expect(deleteWhere.suggestKeywords.map(keyword => keyword.value)).toEqual(
+        expect.arrayContaining(['EXISTS', 'NOT EXISTS'])
+      );
+      expect(deleteWhere.suggestColumns).toBeDefined();
+      expect(deleteWhere.suggestFunctions).toBeDefined();
+
+      const insertWhere = oracleAutocompleteParser.parseSql(
+        'MERGE INTO t USING s ON (t.id = s.id) WHEN NOT MATCHED THEN INSERT (a) VALUES (1) WHERE ',
+        '',
+        false
+      );
+      expect(insertWhere.suggestColumns).toBeDefined();
+      expect(insertWhere.suggestFunctions).toBeDefined();
+    });
+
+    it('should only suggest RETURNING after an UPDATE WHERE clause', () => {
+      assertAutoComplete({
+        beforeCursor: 'UPDATE t SET a = 1 WHERE id = 2 ',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false,
+          suggestKeywords: ['RETURNING']
         }
       });
     });

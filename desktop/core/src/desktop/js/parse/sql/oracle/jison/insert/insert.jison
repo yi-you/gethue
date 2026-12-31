@@ -69,6 +69,10 @@ InsertValuesStatement_EDIT
    {
      parser.suggestKeywords(['(', 'SELECT', 'VALUES', 'WITH']);
    }
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier ParenthesizedColumnList 'CURSOR'
+   {
+     parser.suggestKeywords(['SELECT', 'VALUES', 'WITH']);
+   }
  | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList_EDIT 'VALUES' InsertValuesList
    {
      $4.owner = 'insert';
@@ -76,6 +80,14 @@ InsertValuesStatement_EDIT
      if (parser.yy.result.suggestColumns) {
        parser.yy.result.suggestColumns.owner = 'insert';
      }
+   }
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' 'CURSOR' InsertValuesList OptionalReturningClause
+   {
+     parser.suggestKeywords(['(']);
+   }
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' 'CURSOR'
+   {
+     parser.suggestKeywords(['(']);
    }
  | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' InsertValuesList 'CURSOR' OptionalReturningClause
    {
@@ -219,7 +231,27 @@ InsertAllWhenClause_EDIT
    {
      parser.suggestKeywords(['THEN']);
    }
+ | 'WHEN' ValueExpression 'THEN' 'CURSOR' InsertAllIntoClauseList
+   {
+     parser.suggestKeywords(['INTO']);
+   }
+ | 'WHEN' ValueExpression 'THEN' 'CURSOR'
+   {
+     parser.suggestKeywords(['INTO']);
+   }
  | 'WHEN' ValueExpression 'THEN' InsertAllIntoClauseList_EDIT
+ | 'WHEN' ValueExpression 'THEN' InsertAllIntoClauseList 'CURSOR' OptionalInsertAllElseClause
+   {
+     parser.suggestKeywords(['ELSE', 'INTO', 'SELECT', 'WHEN']);
+   }
+ | 'WHEN' ValueExpression 'THEN' InsertAllIntoClauseList 'ELSE' 'CURSOR' InsertAllIntoClauseList
+   {
+     parser.suggestKeywords(['INTO']);
+   }
+ | 'WHEN' ValueExpression 'THEN' InsertAllIntoClauseList 'ELSE' 'CURSOR'
+   {
+     parser.suggestKeywords(['INTO']);
+   }
  | 'WHEN' 'CURSOR' 'THEN' InsertAllIntoClauseList
    {
      parser.valueExpressionSuggest();

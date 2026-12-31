@@ -32,15 +32,15 @@ MergeWhenClauseList
  ;
 
 MergeWhenClause
- : 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction OptionalMergeWhere OptionalMergeDeleteWhere
- | 'WHEN' 'MATCHED' 'BY' RegularOrBacktickedIdentifier 'THEN' MergeMatchedAction OptionalMergeWhere OptionalMergeDeleteWhere
- | 'WHEN' 'NOT' 'MATCHED' 'THEN' MergeNotMatchedAction OptionalMergeWhere
- | 'WHEN' 'NOT' 'MATCHED' 'BY' RegularOrBacktickedIdentifier 'THEN' MergeNotMatchedAction OptionalMergeWhere
+ : 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction OptionalWhereClause OptionalMergeDeleteWhere
+ | 'WHEN' 'MATCHED' 'BY' RegularOrBacktickedIdentifier 'THEN' MergeMatchedAction OptionalWhereClause OptionalMergeDeleteWhere
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' MergeNotMatchedAction OptionalWhereClause
+ | 'WHEN' 'NOT' 'MATCHED' 'BY' RegularOrBacktickedIdentifier 'THEN' MergeNotMatchedAction OptionalWhereClause
  ;
 
 OptionalMergeDeleteWhere
  :
- | 'DELETE' 'WHERE' ValueExpression
+ | 'DELETE' WhereClause
  ;
 
 MergeMatchedAction
@@ -50,11 +50,6 @@ MergeMatchedAction
 
 MergeNotMatchedAction
  : 'INSERT' OptionalParenthesizedColumnList 'VALUES' '(' InValueList ')'
- ;
-
-OptionalMergeWhere
- :
- | 'WHERE' ValueExpression
  ;
 
 MergeStatement_EDIT
@@ -121,10 +116,24 @@ MergeWhenClause_EDIT
    {
      parser.suggestKeywords(['UPDATE', 'DELETE']);
    }
+ | 'WHEN' 'MATCHED' 'THEN' 'UPDATE' 'CURSOR'
+   {
+     parser.suggestKeywords(['SET']);
+   }
  | 'WHEN' 'MATCHED' 'THEN' 'UPDATE' 'SET' SetClauseList_EDIT
  | 'WHEN' 'MATCHED' 'THEN' 'UPDATE' 'SET' SetClauseList 'CURSOR'
    {
      parser.suggestKeywords(['WHEN', 'WHERE', 'DELETE']);
+   }
+ | 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction WhereClause_EDIT OptionalMergeDeleteWhere
+ | 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction OptionalWhereClause 'DELETE' 'CURSOR'
+   {
+     parser.suggestKeywords(['WHERE']);
+   }
+ | 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction OptionalWhereClause 'DELETE' WhereClause_EDIT
+ | 'WHEN' 'MATCHED' 'THEN' MergeMatchedAction WhereClause 'CURSOR' OptionalMergeDeleteWhere
+   {
+     parser.suggestKeywords(['WHEN', 'DELETE']);
    }
  | 'WHEN' 'NOT' 'CURSOR'
    {
@@ -142,10 +151,23 @@ MergeWhenClause_EDIT
    {
      parser.suggestKeywords(['VALUES', '(']);
    }
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' ParenthesizedColumnList 'CURSOR'
+   {
+     parser.suggestKeywords(['VALUES']);
+   }
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' OptionalParenthesizedColumnList 'VALUES' 'CURSOR'
+   {
+     parser.suggestKeywords(['(']);
+   }
  | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' OptionalParenthesizedColumnList 'VALUES' '(' 'CURSOR'
    {
      parser.valueExpressionSuggest();
    }
  | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' ParenthesizedColumnList_EDIT 'VALUES' '(' InValueList ')'
  | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' OptionalParenthesizedColumnList 'VALUES' ParenthesizedRowValuesList_EDIT
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' MergeNotMatchedAction 'CURSOR' OptionalWhereClause
+   {
+     parser.suggestKeywords(['WHEN', 'WHERE']);
+   }
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' MergeNotMatchedAction WhereClause_EDIT
  ;
