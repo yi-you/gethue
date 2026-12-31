@@ -68,6 +68,7 @@ from sqlalchemy.exc import CompileError, NoSuchTableError, OperationalError, Pro
 from desktop.lib.i18n import force_unicode
 from notebook.connectors.base import Api, AuthenticationRequired, QueryError, QueryExpired
 from notebook.models import escape_rows
+from notebook.sql_utils import get_statements
 
 ENGINES = {}
 CONNECTIONS = {}
@@ -325,14 +326,42 @@ class SqlAlchemyApi(Api):
       'statement': statement
     }
 
+  def _get_oracle_explain_statement(self, statement):
+    statements = get_statements(statement, 'oracle')
+    if not statements:
+      return ''
+    candidate = statements[0]['statement'].strip()
+    # Skip leading comments to find the first keyword.
+    while candidate:
+      if candidate.startswith('--'):
+        newline = candidate.find('\n')
+        candidate = candidate[newline + 1:].lstrip() if newline != -1 else ''
+      elif candidate.startswith('/*'):
+        comment_end = candidate.find('*/')
+        candidate = candidate[comment_end + 2:].lstrip() if comment_end != -1 else ''
+      else:
+        break
+    if not candidate:
+      return ''
+    first_word = candidate.split(None, 1)[0].upper()
+    # Only DML queries can be explained. PL/SQL blocks and stored programs
+    # (DECLARE, BEGIN, CREATE PROCEDURE/PACKAGE/TRIGGER/TYPE ...) as well as
+    # DDL statements are rejected by EXPLAIN PLAN on Oracle.
+    if first_word not in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'WITH'):
+      return ''
+    if candidate.endswith(';'):
+      candidate = candidate[:-1].rstrip()
+    return candidate
+
   def _explain_oracle(self, connection, statement):
     # Oracle has no "EXPLAIN <statement>": the plan goes to the per session plan
     # table, then DBMS_XPLAN formats it. PL/SQL blocks cannot be explained.
-    if re.match(r'^\s*(DECLARE|BEGIN)\b', statement, re.IGNORECASE):
+    statement = self._get_oracle_explain_statement(statement)
+    if not statement:
       return ''
     statement_id = 'HUE_%s' % uuid.uuid4().hex[:20].upper()
     connection.execute(
-        'EXPLAIN PLAN SET STATEMENT_ID = \'%s\' FOR %s' % (statement_id, statement.strip().rstrip(';'))
+        'EXPLAIN PLAN SET STATEMENT_ID = \'%s\' FOR %s' % (statement_id, statement)
     )
     try:
       result = connection.execute(

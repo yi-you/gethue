@@ -378,9 +378,171 @@ describe('plsqlStatementsParser.ts', () => {
     ]);
   });
 
-  it('should return no statements for input containing only standalone / lines', () => {
-    testParser(plsqlStatementsParser, '/', []);
-    testParser(plsqlStatementsParser, '/\n/\n', []);
+  it('should return a single fallback statement for input containing only standalone / lines', () => {
+    testParser(plsqlStatementsParser, '/', [
+      {
+        statement: '/',
+        location: { first_line: 1, first_column: 0, last_line: 1, last_column: 1 }
+      }
+    ]);
+    testParser(plsqlStatementsParser, '/\n/\n', [
+      {
+        statement: '/\n/\n',
+        location: { first_line: 1, first_column: 0, last_line: 3, last_column: 0 }
+      }
+    ]);
+  });
+
+  it('should split a CASE statement containing a nested BEGIN...END block', () => {
+    const input = [
+      'BEGIN',
+      '  CASE x',
+      '    WHEN 1 THEN',
+      '      BEGIN NULL; END;',
+      '  END CASE;',
+      'END;',
+      'SELECT 1 FROM dual;'
+    ].join('\n');
+    testParser(plsqlStatementsParser, input, [
+      {
+        statement: input.split('\n').slice(0, 6).join('\n'),
+        location: { first_line: 1, first_column: 0, last_line: 6, last_column: 4 },
+        firstToken: 'BEGIN'
+      },
+      {
+        statement: '\nSELECT 1 FROM dual;',
+        location: { first_line: 6, first_column: 4, last_line: 7, last_column: 19 },
+        firstToken: 'SELECT'
+      }
+    ]);
+  });
+
+  it('should split a CALL trigger without BEGIN...END and a following statement', () => {
+    const trigger =
+      'CREATE OR REPLACE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CALL my_proc();';
+    const input = trigger + '\nSELECT 1 FROM dual;';
+    testParser(plsqlStatementsParser, input, [
+      {
+        statement: trigger,
+        location: {
+          first_line: 1,
+          first_column: 0,
+          last_line: 1,
+          last_column: trigger.length
+        },
+        firstToken: 'CREATE'
+      },
+      {
+        statement: '\nSELECT 1 FROM dual;',
+        location: {
+          first_line: 1,
+          first_column: trigger.length,
+          last_line: 2,
+          last_column: 19
+        },
+        firstToken: 'SELECT'
+      }
+    ]);
+  });
+
+  it('should split an external Java procedure and a following statement', () => {
+    const procedure = "CREATE OR REPLACE PROCEDURE p AS LANGUAGE JAVA NAME 'C.m(int)';";
+    const input = procedure + '\nSELECT 1 FROM dual;';
+    testParser(plsqlStatementsParser, input, [
+      {
+        statement: procedure,
+        location: {
+          first_line: 1,
+          first_column: 0,
+          last_line: 1,
+          last_column: procedure.length
+        },
+        firstToken: 'CREATE'
+      },
+      {
+        statement: '\nSELECT 1 FROM dual;',
+        location: {
+          first_line: 1,
+          first_column: procedure.length,
+          last_line: 2,
+          last_column: 19
+        },
+        firstToken: 'SELECT'
+      }
+    ]);
+  });
+
+  it('should split a package spec with CAST in a parameter default and a following statement', () => {
+    const input = [
+      'CREATE OR REPLACE PACKAGE pkg AS',
+      '  PROCEDURE p(x NUMBER DEFAULT CAST(1 AS NUMBER));',
+      'END pkg;',
+      'SELECT 1 FROM dual;'
+    ].join('\n');
+    testParser(plsqlStatementsParser, input, [
+      {
+        statement: input.split('\n').slice(0, 3).join('\n'),
+        location: { first_line: 1, first_column: 0, last_line: 3, last_column: 8 },
+        firstToken: 'CREATE'
+      },
+      {
+        statement: '\nSELECT 1 FROM dual;',
+        location: { first_line: 3, first_column: 8, last_line: 4, last_column: 19 },
+        firstToken: 'SELECT'
+      }
+    ]);
+  });
+
+  it('should split a compound trigger whose name is compound', () => {
+    const input = [
+      'CREATE OR REPLACE TRIGGER compound FOR INSERT ON t COMPOUND TRIGGER',
+      '  BEFORE STATEMENT IS',
+      '  BEGIN NULL; END BEFORE STATEMENT;',
+      'END compound;',
+      '/',
+      'SELECT 1 FROM dual;'
+    ].join('\n');
+    testParser(plsqlStatementsParser, input, [
+      {
+        statement: input.split('\n').slice(0, 4).join('\n'),
+        location: { first_line: 1, first_column: 0, last_line: 4, last_column: 13 },
+        firstToken: 'CREATE'
+      },
+      {
+        statement: 'SELECT 1 FROM dual;',
+        location: { first_line: 6, first_column: 0, last_line: 6, last_column: 19 },
+        firstToken: 'SELECT'
+      }
+    ]);
+  });
+
+  it('should ignore an inline slash after a terminated statement and trailing comments', () => {
+    testParser(plsqlStatementsParser, 'BEGIN NULL; END; /', [
+      {
+        statement: 'BEGIN NULL; END;',
+        location: { first_line: 1, first_column: 0, last_line: 1, last_column: 16 },
+        firstToken: 'BEGIN'
+      }
+    ]);
+    testParser(plsqlStatementsParser, 'BEGIN NULL; END;\n-- trailing comment', [
+      {
+        statement: 'BEGIN NULL; END;',
+        location: { first_line: 1, first_column: 0, last_line: 1, last_column: 16 },
+        firstToken: 'BEGIN'
+      }
+    ]);
+    testParser(plsqlStatementsParser, 'BEGIN NULL; END;\n-- End of block\n/\nSELECT 1;', [
+      {
+        statement: 'BEGIN NULL; END;',
+        location: { first_line: 1, first_column: 0, last_line: 1, last_column: 16 },
+        firstToken: 'BEGIN'
+      },
+      {
+        statement: 'SELECT 1;',
+        location: { first_line: 4, first_column: 0, last_line: 4, last_column: 9 },
+        firstToken: 'SELECT'
+      }
+    ]);
   });
 
   it('should protect semicolons and slashes inside single-quoted strings', () => {

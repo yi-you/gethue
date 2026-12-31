@@ -79,7 +79,7 @@ HierarchicalClause_EDIT
    }
  | 'START' 'WITH' ValueExpression_EDIT
    {
-     parser.suggestKeywords(['CONNECT BY']);
+     parser.suggestKeywords((parser.yy.result.suggestKeywords || []).concat(['CONNECT BY']));
    }
  | StartWithClause 'CURSOR'
    {
@@ -104,8 +104,8 @@ ConnectByClause_EDIT
    }
  | 'CONNECT' 'BY' 'CURSOR'
    {
-     parser.suggestKeywords(['NOCYCLE']);
      parser.valueExpressionSuggest();
+     parser.suggestKeywords((parser.yy.result.suggestKeywords || []).concat(['NOCYCLE']));
    }
  | 'CONNECT' 'BY' 'NOCYCLE' 'CURSOR'
    {
@@ -113,7 +113,7 @@ ConnectByClause_EDIT
    }
  | 'CONNECT' 'BY' OptionalNocycle ValueExpression_EDIT
    {
-     parser.suggestKeywords(['START WITH']);
+     parser.suggestKeywords((parser.yy.result.suggestKeywords || []).concat(['START WITH']));
    }
  ;
 

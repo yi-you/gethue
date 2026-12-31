@@ -653,6 +653,16 @@ PartitionExpression_EDIT
 
 RegularOrBacktickedIdentifier
  : RegularIdentifier
+ | 'SAMPLE'
+ | 'VERSIONS'
+ | 'BACKTICK' 'VALUE' 'BACKTICK'  -> $2
+ | 'BACKTICK' 'BACKTICK'          -> ''
+ ;
+
+// Like RegularOrBacktickedIdentifier but without SAMPLE/VERSIONS, which would
+// otherwise conflict with the SAMPLE and VERSIONS clauses after a table name.
+CorrelationIdentifier
+ : RegularIdentifier
  | 'BACKTICK' 'VALUE' 'BACKTICK'  -> $2
  | 'BACKTICK' 'BACKTICK'          -> ''
  ;
@@ -774,10 +784,6 @@ DerivedColumnChain_EDIT
 
 ColumnIdentifier
  : RegularOrBacktickedIdentifier                                                                               -> { identifier: { name: $1 }, location: @1 }
- // SAMPLE and VERSIONS are not reserved keywords but only usable as column names, they would
- // otherwise be taken for a table alias in "FROM t SAMPLE (...)".
- | 'SAMPLE'                                                                                                    -> { identifier: { name: $1 }, location: @1 }
- | 'VERSIONS'                                                                                                  -> { identifier: { name: $1 }, location: @1 }
  ;
 
 PartialBacktickedIdentifierOrPartialCursor
@@ -1356,7 +1362,7 @@ SimpleTable_EDIT
 
 OptionalCorrelationName
  :
- | RegularOrBacktickedIdentifier        -> { alias: $1, location: @1 }
+ | CorrelationIdentifier                -> { alias: $1, location: @1 }
  | QuotedValue                          -> { alias: $1, location: @1 }
  | 'AS' RegularOrBacktickedIdentifier  -> { alias: $2, location: @2 }
  | 'AS' QuotedValue                    -> { alias: $2, location: @2 }

@@ -115,7 +115,4 @@ CommentOn_EDIT
      parser.suggestKeywords(['IS']);
    }
  | 'COMMENT' 'ON' CommentObject 'IS' 'CURSOR'
-   {
-     parser.suggestKeywords(['NULL']);
-   }
  ;

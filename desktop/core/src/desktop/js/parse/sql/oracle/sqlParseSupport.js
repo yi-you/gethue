@@ -160,6 +160,16 @@ const initSqlParser = function (parser) {
         loc.identifier = 'ALTER INDEX';
       } else if (/ALTER\s+SEQUENCE/i.test(text)) {
         loc.identifier = 'ALTER SEQUENCE';
+      } else if (/ALTER\s+PROCEDURE/i.test(text)) {
+        loc.identifier = 'ALTER PROCEDURE';
+      } else if (/ALTER\s+FUNCTION/i.test(text)) {
+        loc.identifier = 'ALTER FUNCTION';
+      } else if (/ALTER\s+PACKAGE/i.test(text)) {
+        loc.identifier = 'ALTER PACKAGE';
+      } else if (/ALTER\s+TYPE/i.test(text)) {
+        loc.identifier = 'ALTER TYPE';
+      } else if (/ALTER\s+TRIGGER/i.test(text)) {
+        loc.identifier = 'ALTER TRIGGER';
       } else {
         loc.identifier = 'ALTER TABLE';
       }
@@ -1473,9 +1483,19 @@ const initSqlParser = function (parser) {
         last_column: yylloc.first_column + cursorIndex + 1
       };
       const remainder = yytext.substring(cursorIndex + 1);
-      const remainingQuotes = ((lexer._input || '').match(new RegExp(quoteChar, 'g')) || [])
-        .length;
-      if (remainingQuotes > 0 && (remainingQuotes & 1) !== 0) {
+      const remainingInput = lexer._input || '';
+      let hasEndQuote = false;
+      for (let i = 0; i < remainingInput.length; i++) {
+        if (remainingInput[i] === quoteChar) {
+          if (remainingInput[i + 1] === quoteChar) {
+            i++;
+            continue;
+          }
+          hasEndQuote = true;
+          break;
+        }
+      }
+      if (hasEndQuote) {
         parser.yy.missingEndQuote = false;
         lexer.input();
       } else {

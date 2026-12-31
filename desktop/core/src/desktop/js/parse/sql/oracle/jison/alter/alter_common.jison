@@ -58,8 +58,17 @@ DataDefinition_EDIT
      parser.suggestDatabases({ appendDot: true });
    }
  | 'ALTER' 'INDEX' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'ALTER' 'PROCEDURE' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'ALTER' 'FUNCTION' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'ALTER' 'TRIGGER' 'CURSOR'
    {
      parser.suggestDatabases({ appendDot: true });

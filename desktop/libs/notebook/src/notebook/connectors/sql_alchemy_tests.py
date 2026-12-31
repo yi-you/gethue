@@ -311,12 +311,18 @@ class TestApi(object):
           assert statements[1] == "SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, '%s', 'TYPICAL'))" % statement_id
           assert statements[2] == "DELETE FROM PLAN_TABLE WHERE STATEMENT_ID = '%s'" % statement_id
 
-          # PL/SQL blocks cannot be explained
-          connection.execute.reset_mock()
-          response = SqlAlchemyApi(self.user, interpreter).explain({}, {'statement': 'BEGIN NULL; END;'})
+          # PL/SQL blocks, stored programs and DDL cannot be explained
+          for statement in [
+              'BEGIN NULL; END;',
+              'CREATE OR REPLACE PROCEDURE p IS BEGIN NULL; END;',
+              '-- leading comment\nDECLARE v NUMBER; BEGIN NULL; END;',
+              'CREATE TABLE t (a NUMBER);',
+          ]:
+            connection.execute.reset_mock()
+            response = SqlAlchemyApi(self.user, interpreter).explain({}, {'statement': statement})
 
-          assert response['explanation'] == ''
-          assert not connection.execute.called
+            assert response['explanation'] == ''
+            assert not connection.execute.called
 
   def test_check_status(self):
     notebook = Mock()

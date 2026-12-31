@@ -178,8 +178,8 @@ ValueExpression_EDIT
    }
  | ValueExpression AnyAllQuantifier 'CURSOR'
    {
-     parser.suggestKeywords([ 'SELECT' ]);
      parser.valueExpressionSuggest();
+     parser.suggestKeywords((parser.yy.result.suggestKeywords || []).concat([ 'SELECT' ]));
      $$ = { types: [ 'BOOLEAN' ] };
    }
  ;

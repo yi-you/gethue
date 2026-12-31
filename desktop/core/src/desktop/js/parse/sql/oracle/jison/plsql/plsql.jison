@@ -879,8 +879,17 @@ PlSqlParameterList_EDIT
 PlSqlCreateStatement_EDIT
  : 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlStoredSubprogram_EDIT
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PROCEDURE' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'FUNCTION' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PROCEDURE' SchemaQualifiedIdentifier_EDIT
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'FUNCTION' SchemaQualifiedIdentifier_EDIT
    {
      parser.suggestDatabases({ appendDot: true });

@@ -396,22 +396,31 @@ def _split_oracle_statements(hql):
   statements = []
 
   stmt_start = None
+  pending_start = None
   kind = None
   leading_words = []
   stack = []
+  construct_stack = []
   block_ended = False
-  case_depth = 0
+  paren_depth = 0
+  external_unit = False
+  call_trigger = False
   skip_label_until_pos = None
   trigger_header_pending = False
 
   def reset_statement():
-    nonlocal stmt_start, kind, leading_words, stack, block_ended, case_depth, trigger_header_pending
+    nonlocal stmt_start, pending_start, kind, leading_words, stack, construct_stack
+    nonlocal block_ended, paren_depth, external_unit, call_trigger, trigger_header_pending
     stmt_start = None
+    pending_start = None
     kind = None
     leading_words = []
     stack = []
+    construct_stack = []
     block_ended = False
-    case_depth = 0
+    paren_depth = 0
+    external_unit = False
+    call_trigger = False
     trigger_header_pending = False
 
   def add_statement(content, end_index):
@@ -437,18 +446,32 @@ def _split_oracle_statements(hql):
       reset_statement()
       continue
 
-    if stmt_start is None:
-      stmt_start = start
-
     if token_type == 'comment':
+      if stmt_start is None and pending_start is None:
+        pending_start = start
       continue
+
+    if stmt_start is None and (
+      token_type in ('word', 'literal')
+      or (token_type == 'other' and hql[start] in ('(', '<'))
+    ):
+      stmt_start = pending_start if pending_start is not None else start
+      pending_start = None
 
     if token_type == 'semicolon':
       if kind == 'block' and not block_ended:
-        if stack and stack[-1]['kind'] == 'subprogram' and not stack[-1]['inBody'] and not stack[-1]['sawIsAs']:
-          stack.pop()
-        continue
-      if kind == 'block' and block_ended:
+        top = stack[-1] if stack else None
+        if top and top['kind'] == 'subprogram' and not top['inBody']:
+          if not top['sawIsAs'] or external_unit:
+            stack.pop()
+          continue
+        if not top and (external_unit or call_trigger):
+          block_ended = True
+        else:
+          continue
+      if stmt_start is None:
+        content = ''
+      elif kind == 'block' and block_ended:
         content = hql[stmt_start:end].rstrip()
       else:
         content = hql[stmt_start:start].rstrip()
@@ -458,6 +481,10 @@ def _split_oracle_statements(hql):
       continue
 
     if token_type != 'word':
+      if hql[start] == '(':
+        paren_depth += 1
+      elif hql[start] == ')':
+        paren_depth = max(0, paren_depth - 1)
       # Skip a leading PL/SQL label, e.g. <<outer>> BEGIN ... END;
       if (
         kind is None
@@ -491,13 +518,18 @@ def _split_oracle_statements(hql):
 
     if word == 'COMPOUND' and trigger_header_pending:
       next_word, next_index = _next_word_token(tokens, token_index - 1)
-      trigger_header_pending = False
       if next_word == 'TRIGGER':
+        trigger_header_pending = False
         stack.append({'kind': 'unit'})
         token_index = next_index + 1
       continue
+    elif word == 'CALL' and trigger_header_pending:
+      trigger_header_pending = False
+      call_trigger = True
     elif word == 'BEGIN':
       trigger_header_pending = False
+      external_unit = False
+      call_trigger = False
       top = stack[-1] if stack else None
       if top and top['kind'] == 'subprogram' and not top['inBody']:
         top['inBody'] = True
@@ -505,11 +537,14 @@ def _split_oracle_statements(hql):
         stack.append({'kind': 'mainBegin'})
       else:
         stack.append({'kind': 'begin'})
+      construct_stack.append('block')
     elif word == 'CASE':
-      case_depth += 1
+      construct_stack.append('case')
+    elif word in ('LANGUAGE', 'EXTERNAL'):
+      external_unit = True
     elif word in ('IS', 'AS'):
       top = stack[-1] if stack else None
-      if top and top['kind'] == 'subprogram' and not top['inBody']:
+      if paren_depth == 0 and top and top['kind'] == 'subprogram' and not top['inBody']:
         top['sawIsAs'] = True
     elif word in ('PROCEDURE', 'FUNCTION'):
       if not block_start_word:
@@ -522,14 +557,17 @@ def _split_oracle_statements(hql):
         token_index = next_index + 1
         continue
       if next_word == 'CASE':
-        case_depth = max(0, case_depth - 1)
+        if construct_stack and construct_stack[-1] == 'case':
+          construct_stack.pop()
         token_index = next_index + 1
         continue
-      if case_depth > 0:
-        case_depth -= 1
+      if construct_stack and construct_stack[-1] == 'case':
+        construct_stack.pop()
         continue
       if next_index is not None:
         token_index = next_index + 1
+      if construct_stack and construct_stack[-1] == 'block':
+        construct_stack.pop()
 
       top = stack[-1] if stack else None
       if not top or top['kind'] in ('mainBegin', 'unit'):

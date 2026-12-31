@@ -275,12 +275,22 @@
 // Sampling, flashback and composite partitioning keywords
 'BLOCK'                                     { return 'BLOCK'; }
 'MOVE'                                      { return 'MOVE'; }
-'SAMPLE'                                    { return 'SAMPLE'; }
+'SAMPLE'                                    {
+                                              if (/^\s*(\(|BLOCK\b\s*\()/i.test(yy.lexer._input)) {
+                                                return 'SAMPLE';
+                                              }
+                                              return 'REGULAR_IDENTIFIER';
+                                            }
 'SCN'                                       { return 'SCN'; }
 'SEED'                                      { return 'SEED'; }
 'SUBPARTITION'                              { return 'SUBPARTITION'; }
 'SUBPARTITIONS'                             { return 'SUBPARTITIONS'; }
-'VERSIONS'                                  { return 'VERSIONS'; }
+'VERSIONS'                                  {
+                                              if (/^\s*BETWEEN\b/i.test(yy.lexer._input)) {
+                                                return 'VERSIONS';
+                                              }
+                                              return 'REGULAR_IDENTIFIER';
+                                            }
 
 // PL/SQL keywords
 'AUTONOMOUS_TRANSACTION'                   { return 'AUTONOMOUS_TRANSACTION'; }

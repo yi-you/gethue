@@ -379,3 +379,84 @@ def test_get_current_statement_oracle():
   assert resp['statement_id'] == 0
   assert resp['has_more_statements'] is True
   assert resp['statement'] == 'BEGIN NULL; END;'
+
+
+def test_split_statements_oracle_plsql_and_slash_edge_cases():
+  assert [
+    'BEGIN\n'
+    '  CASE x\n'
+    '    WHEN 1 THEN\n'
+    '      BEGIN NULL; END;\n'
+    '  END CASE;\n'
+    'END;',
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    'BEGIN\n'
+    '  CASE x\n'
+    '    WHEN 1 THEN\n'
+    '      BEGIN NULL; END;\n'
+    '  END CASE;\n'
+    'END;\n'
+    'SELECT 1 FROM dual;'
+  )
+
+  assert [
+    'CREATE OR REPLACE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CALL my_proc();',
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    'CREATE OR REPLACE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW CALL my_proc();\n'
+    'SELECT 1 FROM dual;'
+  )
+
+  assert [
+    "CREATE OR REPLACE PROCEDURE p AS LANGUAGE JAVA NAME 'C.m(int)';",
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    "CREATE OR REPLACE PROCEDURE p AS LANGUAGE JAVA NAME 'C.m(int)';\n"
+    'SELECT 1 FROM dual;'
+  )
+
+  assert [
+    'CREATE OR REPLACE PACKAGE pkg AS\n'
+    '  PROCEDURE p(a NUMBER DEFAULT CAST(1 AS NUMBER));\n'
+    'END pkg;',
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    'CREATE OR REPLACE PACKAGE pkg AS\n'
+    '  PROCEDURE p(a NUMBER DEFAULT CAST(1 AS NUMBER));\n'
+    'END pkg;\n'
+    'SELECT 1 FROM dual;'
+  )
+
+  assert [
+    'CREATE OR REPLACE TRIGGER compound FOR INSERT ON t COMPOUND TRIGGER\n'
+    '  BEFORE STATEMENT IS\n'
+    '  BEGIN NULL; END BEFORE STATEMENT;\n'
+    'END compound;',
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    'CREATE OR REPLACE TRIGGER compound FOR INSERT ON t COMPOUND TRIGGER\n'
+    '  BEFORE STATEMENT IS\n'
+    '  BEGIN NULL; END BEFORE STATEMENT;\n'
+    'END compound;\n'
+    '/\n'
+    'SELECT 1 FROM dual;'
+  )
+
+  assert ['BEGIN NULL; END;'] == _statements('BEGIN NULL; END; /')
+
+  assert [
+    'CREATE OR REPLACE PROCEDURE p IS BEGIN NULL; END;',
+    'SELECT 1 FROM dual',
+  ] == _statements(
+    'CREATE OR REPLACE PROCEDURE p IS BEGIN NULL; END;\n'
+    '-- End of p\n'
+    '/\n'
+    'SELECT 1 FROM dual;'
+  )
+
+  assert [{
+    'start': {'row': 0, 'column': 0},
+    'end': {'row': 0, 'column': 19},
+    'statement': 'SELECT 1 FROM dual',
+  }] == get_statements('SELECT 1 FROM dual; -- trailing comment', 'oracle')

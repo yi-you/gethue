@@ -32,6 +32,8 @@ interface Frame {
 
 type LeadingPhase = 'start' | 'create' | 'createType' | 'done';
 
+type Construct = 'block' | 'case';
+
 const MODIFIER_KEYWORDS = new Set([
   'OR',
   'REPLACE',
@@ -108,7 +110,11 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
   let leadingPhase: LeadingPhase = 'start';
   let inBlock = false;
   let blockEnded = false;
-  let caseDepth = 0;
+  let constructStack: Construct[] = [];
+  let parenDepth = 0;
+  let externalUnit = false;
+  let callTrigger = false;
+  let statementHasToken = false;
   let stack: Frame[] = [];
   let useDatabasePending = false;
   let compoundPrefix = false;
@@ -121,7 +127,11 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
     leadingPhase = 'start';
     inBlock = false;
     blockEnded = false;
-    caseDepth = 0;
+    constructStack = [];
+    parenDepth = 0;
+    externalUnit = false;
+    callTrigger = false;
+    statementHasToken = false;
     stack = [];
     useDatabasePending = false;
     compoundPrefix = false;
@@ -262,7 +272,6 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
 
   const handleEnd = (): void => {
     const next = peekNextWord(index);
-    let labelEnd: number | undefined;
     if (next.word) {
       const nextUpper = next.word.toUpperCase();
       if (nextUpper === 'IF' || nextUpper === 'LOOP') {
@@ -270,21 +279,27 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
         return;
       }
       if (nextUpper === 'CASE') {
-        caseDepth = Math.max(0, caseDepth - 1);
+        if (constructStack[constructStack.length - 1] === 'case') {
+          constructStack.pop();
+        }
         index = next.endIndex;
         return;
       }
-      labelEnd = next.endIndex;
     }
 
-    if (caseDepth > 0) {
+    if (constructStack[constructStack.length - 1] === 'case') {
       // Plain END closing a CASE expression.
-      caseDepth--;
+      constructStack.pop();
       return;
     }
 
-    if (labelEnd !== undefined) {
-      index = labelEnd;
+    if (next.word) {
+      // Label following END, e.g. END my_block;
+      index = next.endIndex;
+    }
+
+    if (constructStack[constructStack.length - 1] === 'block') {
+      constructStack.pop();
     }
 
     const top = stack[stack.length - 1];
@@ -322,6 +337,7 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
     // q-quote and nq-quote string literals
     const qQuoteLetter = qQuoteLetterAt(index);
     if (qQuoteLetter !== undefined) {
+      statementHasToken = true;
       index = consumeQQuote(index, qQuoteLetter);
       continue;
     }
@@ -332,21 +348,25 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
       text[index + 1] === "'" &&
       (index === 0 || !isIdentifierPart(text[index - 1]))
     ) {
+      statementHasToken = true;
       index = consumeSingleQuoted(index + 1);
       continue;
     }
 
     if (ch === "'") {
+      statementHasToken = true;
       index = consumeSingleQuoted(index);
       continue;
     }
 
     if (ch === '"') {
+      statementHasToken = true;
       index = consumeDoubleQuoted(index);
       continue;
     }
 
     if (ch === '`') {
+      statementHasToken = true;
       index = consumeBacktick(index);
       continue;
     }
@@ -366,6 +386,7 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
     }
 
     if (isIdentifierStart(ch)) {
+      statementHasToken = true;
       let end = index + 1;
       while (end < length && isIdentifierPart(text[end])) {
         end++;
@@ -466,14 +487,19 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
       if (inBlock) {
         if (upper === 'COMPOUND' && triggerHeaderPending) {
           const nextCompound = peekNextWord(index);
-          triggerHeaderPending = false;
           if (nextCompound.word && nextCompound.word.toUpperCase() === 'TRIGGER') {
+            triggerHeaderPending = false;
             stack.push({ kind: 'unit' });
             index = nextCompound.endIndex;
           }
           continue;
+        } else if (upper === 'CALL' && triggerHeaderPending) {
+          triggerHeaderPending = false;
+          callTrigger = true;
         } else if (upper === 'BEGIN') {
           triggerHeaderPending = false;
+          externalUnit = false;
+          callTrigger = false;
           const top = stack[stack.length - 1];
           if (top && top.kind === 'subprogram' && !top.inBody) {
             top.inBody = true;
@@ -482,11 +508,14 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
           } else {
             stack.push({ kind: 'begin' });
           }
+          constructStack.push('block');
         } else if (upper === 'CASE') {
-          caseDepth++;
+          constructStack.push('case');
+        } else if (upper === 'LANGUAGE' || upper === 'EXTERNAL') {
+          externalUnit = true;
         } else if (upper === 'IS' || upper === 'AS') {
           const top = stack[stack.length - 1];
-          if (top && top.kind === 'subprogram' && !top.inBody) {
+          if (parenDepth === 0 && top && top.kind === 'subprogram' && !top.inBody) {
             top.sawIsAs = true;
           }
         } else if (upper === 'PROCEDURE' || upper === 'FUNCTION') {
@@ -520,7 +549,7 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
         while (trimmedEnd > statementStart && isWhitespace(text[trimmedEnd - 1])) {
           trimmedEnd--;
         }
-        if (trimmedEnd > statementStart) {
+        if (statementHasToken && trimmedEnd > statementStart) {
           addStatement(trimmedEnd, nextLineStart);
         } else {
           resetState(nextLineStart);
@@ -530,15 +559,42 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
       }
     }
 
+    if (ch === '(') {
+      statementHasToken = true;
+      if (inBlock) {
+        parenDepth++;
+      }
+      index++;
+      continue;
+    }
+
+    if (ch === ')') {
+      statementHasToken = true;
+      if (inBlock) {
+        parenDepth = Math.max(0, parenDepth - 1);
+      }
+      index++;
+      continue;
+    }
+
     if (ch === ';') {
       if (inBlock && !blockEnded) {
         const top = stack[stack.length - 1];
-        if (top && top.kind === 'subprogram' && !top.inBody && !top.sawIsAs) {
-          // Forward declaration of a subprogram, e.g. PROCEDURE p(a NUMBER);
-          stack.pop();
+        if (top && top.kind === 'subprogram' && !top.inBody) {
+          if (!top.sawIsAs || externalUnit) {
+            // Forward declaration of a subprogram, e.g. PROCEDURE p(a NUMBER);
+            // or an external/Java declaration, e.g. IS LANGUAGE JAVA NAME '...';
+            stack.pop();
+          }
+          index++;
+          continue;
         }
-        index++;
-        continue;
+        if (!top && (externalUnit || callTrigger)) {
+          blockEnded = true;
+        } else {
+          index++;
+          continue;
+        }
       }
       if (index > statementStart) {
         addStatement(index + 1, index + 1);
@@ -554,22 +610,19 @@ const parse = (text: string): ParsedPlSqlStatement[] => {
       continue;
     }
 
+    if (ch !== '/' && !isWhitespace(ch)) {
+      statementHasToken = true;
+    }
     index++;
   }
 
-  if (length > statementStart) {
+  if (length > statementStart && statementHasToken) {
     addStatement(length, length);
-    if (result.length > 1) {
-      const lastStatement = result[result.length - 1];
-      if (/^\s+$/.test(lastStatement.statement)) {
-        result.pop();
-      }
-    }
-  } else if (result.length === 0 && length === 0) {
+  } else if (result.length === 0) {
     result.push({
       type: 'statement',
-      statement: '',
-      location: makeLocation(0, 0)
+      statement: text,
+      location: makeLocation(0, length)
     });
   }
 

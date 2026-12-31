@@ -71,6 +71,35 @@ describe('oracleAutocompleteParser.js Oracle SQL', () => {
       );
     });
 
+    it('should support SAMPLE and VERSIONS as identifiers and clauses', () => {
+      assertValidStatement('SELECT * FROM sample;');
+      assertValidStatement('SELECT * FROM t versions;');
+      assertValidStatement('SELECT * FROM dept sample;');
+      assertValidStatement('SELECT * FROM t SAMPLE (10);');
+      assertValidStatement('SELECT * FROM t VERSIONS BETWEEN TIMESTAMP MINVALUE AND MAXVALUE;');
+    });
+
+    it('should classify ALTER objects and suggest the expected keywords', () => {
+      const parse = (beforeCursor, afterCursor = '') =>
+        oracleAutocompleteParser.parseSql(beforeCursor, afterCursor, false);
+      const alterType = parse('ALTER PROCEDURE p COMPILE;').locations.find(
+        location => location.type === 'statementType'
+      );
+      expect(alterType.identifier).toEqual('ALTER PROCEDURE');
+      expect(
+        (parse('SELECT * FROM t CONNECT BY ').suggestKeywords || []).map(keyword => keyword.value)
+      ).toEqual(expect.arrayContaining(['NOCYCLE', 'CASE']));
+      expect(
+        (parse('SELECT * FROM t WHERE x = ANY ').suggestKeywords || []).map(
+          keyword => keyword.value
+        )
+      ).toContain('SELECT');
+      expect(
+        (parse('COMMENT ON TABLE t IS ').suggestKeywords || []).map(keyword => keyword.value)
+      ).not.toContain('NULL');
+      expect(parse('ALTER INDEX ').suggestDatabases).toEqual({ appendDot: true });
+    });
+
     it('should handle row limiting and FOR UPDATE clauses', () => {
       assertValidStatement('SELECT * FROM t FETCH FIRST 10 ROWS ONLY;');
       assertValidStatement('SELECT * FROM t OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY;');
