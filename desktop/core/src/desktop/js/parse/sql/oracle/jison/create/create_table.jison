@@ -106,6 +106,11 @@ ParenthesizedColumnSpecificationList_EDIT
      parser.suggestColumns();
      parser.suggestKeywords(parser.getColumnDataTypeKeywords());
    }
+ | '(' TableElementList ',' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns();
+     parser.suggestKeywords(parser.getColumnDataTypeKeywords());
+   }
  ;
 
 TableElementList
@@ -249,6 +254,19 @@ ColumnOption_EDIT
    {
      parser.suggestKeywords(['ALWAYS', 'BY DEFAULT']);
    }
+ | 'GENERATED' 'ALWAYS' 'CURSOR'
+   {
+     parser.suggestKeywords(['AS']);
+   }
+ | 'GENERATED' 'BY' 'CURSOR'
+   {
+     parser.suggestKeywords(['DEFAULT']);
+   }
+ | 'GENERATED' 'BY' 'DEFAULT' 'CURSOR'
+   {
+     parser.suggestKeywords(['AS', 'ON']);
+   }
+ | 'GENERATED' IdentityClause_EDIT
  | 'CONSTRAINT' 'CURSOR'
    {
      parser.suggestKeywords(['PRIMARY KEY', 'UNIQUE', 'CHECK', 'REFERENCES']);
@@ -262,6 +280,15 @@ ColumnOption_EDIT
 
 IdentityClause
  : OptionalAlwaysOrByDefault 'AS' 'IDENTITY' OptionalIdentityOptions
+ ;
+
+// Shares the OptionalAlwaysOrByDefault prefix with IdentityClause so that the parser
+// only decides between IDENTITY and CURSOR after the AS token.
+IdentityClause_EDIT
+ : OptionalAlwaysOrByDefault 'AS' 'CURSOR'
+   {
+     parser.suggestKeywords(['IDENTITY']);
+   }
  ;
 
 OptionalAlwaysOrByDefault
@@ -463,6 +490,29 @@ PartitionedBy_EDIT
  | 'PARTITION' 'BY' 'HASH' 'CURSOR'
    {
      parser.suggestColumns();
+   }
+ | 'PARTITION' 'BY' 'RANGE' '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: parser.getNewTableIdentifierChain() }] });
+     parser.yy.result.suggestColumns.linked = true;
+   }
+ | 'PARTITION' 'BY' 'LIST' '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: parser.getNewTableIdentifierChain() }] });
+     parser.yy.result.suggestColumns.linked = true;
+   }
+ | 'PARTITION' 'BY' 'HASH' '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: parser.getNewTableIdentifierChain() }] });
+     parser.yy.result.suggestColumns.linked = true;
+   }
+ | 'PARTITION' 'BY' 'RANGE' ParenthesizedColumnList '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestKeywords(['PARTITION']);
+   }
+ | 'PARTITION' 'BY' 'LIST' ParenthesizedColumnList '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestKeywords(['PARTITION']);
    }
  | 'PARTITION' 'BY' 'RANGE' ParenthesizedColumnList_EDIT
  | 'PARTITION' 'BY' 'LIST' ParenthesizedColumnList_EDIT

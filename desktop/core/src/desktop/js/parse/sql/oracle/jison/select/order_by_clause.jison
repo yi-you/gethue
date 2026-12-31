@@ -74,6 +74,18 @@ OrderByIdentifier_EDIT
    {
      parser.suggestSelectListAliases();
    }
+ | ValueExpression 'ASC' 'CURSOR'
+   {
+     parser.suggestKeywords(['NULLS FIRST', 'NULLS LAST']);
+   }
+ | ValueExpression 'DESC' 'CURSOR'
+   {
+     parser.suggestKeywords(['NULLS FIRST', 'NULLS LAST']);
+   }
+ | ValueExpression 'NULLS' 'CURSOR'
+   {
+     parser.suggestKeywords(['FIRST', 'LAST']);
+   }
  | AnyCursor OptionalAscOrDesc
    {
      $$ = { emptyOrderBy: true }
@@ -84,7 +96,13 @@ OrderByIdentifier_EDIT
  ;
 
 OptionalAscOrDesc
- :                          -> { suggestKeywords: ['ASC', 'DESC'] };
+ :                          -> { suggestKeywords: ['ASC', 'DESC', 'NULLS FIRST', 'NULLS LAST'] };
  | 'ASC'
  | 'DESC'
+ | 'NULLS' 'FIRST'
+ | 'NULLS' 'LAST'
+ | 'ASC' 'NULLS' 'FIRST'
+ | 'ASC' 'NULLS' 'LAST'
+ | 'DESC' 'NULLS' 'FIRST'
+ | 'DESC' 'NULLS' 'LAST'
  ;

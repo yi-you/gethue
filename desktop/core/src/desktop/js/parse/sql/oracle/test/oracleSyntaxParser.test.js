@@ -304,4 +304,60 @@ describe('oracleSyntaxParser.js', () => {
       });
     });
   });
+
+  describe('Oracle identifiers, literals and statements', () => {
+    const validStatements = [
+      // Non-reserved keywords as identifiers
+      'SELECT type, next, first, last, key, function, read, list, cache, enable, force, plan, rename, replace FROM t;',
+      'SELECT rowid, urowid FROM emp;',
+      'SELECT * FROM type WHERE next = 1;',
+      'CREATE TABLE k (first NUMBER, last NUMBER, key NUMBER, function VARCHAR2(10));',
+      'CREATE TABLE t (compile NUMBER, online NUMBER, object NUMBER);',
+      // $ and # in identifiers
+      'SELECT * FROM v$session;',
+      'SELECT * FROM sys.v_$session;',
+      'SELECT emp#1.col$ FROM emp#1;',
+      // Numeric literals
+      'SELECT 1.5E-3, 1.5E+3, 1.5E3, 10f, 1.5D, 10d, 1 FROM dual;',
+      // Expressions in VALUES lists
+      'INSERT INTO t VALUES (-1);',
+      'INSERT INTO t VALUES (1, 2 + 3, -x.y, SYSDATE);',
+      'MERGE INTO t USING s ON (t.id = s.id) WHEN NOT MATCHED THEN INSERT (id) VALUES (-1);',
+      // DROP / ALTER of PL/SQL and other objects
+      'DROP PROCEDURE p;',
+      'DROP FUNCTION f;',
+      'DROP PACKAGE pkg;',
+      'DROP PACKAGE BODY pkg;',
+      'DROP TRIGGER trg;',
+      'DROP TYPE t;',
+      'DROP TYPE BODY t;',
+      'ALTER VIEW v COMPILE;',
+      'ALTER INDEX i REBUILD;',
+      'ALTER INDEX i REBUILD ONLINE;',
+      'ALTER INDEX i RENAME TO j;',
+      'ALTER SEQUENCE s INCREMENT BY 2;',
+      'ALTER PROCEDURE p COMPILE;',
+      'ALTER TRIGGER trg ENABLE;',
+      'ALTER TRIGGER trg RENAME TO trg2;',
+      'ALTER PACKAGE BODY pkg COMPILE;',
+      'ALTER TABLE t DROP COLUMN a CASCADE CONSTRAINTS;',
+      'ALTER TABLE t DROP (a, b) CASCADE CONSTRAINTS;',
+      // Object type specs
+      'CREATE OR REPLACE TYPE t AS OBJECT (a NUMBER, b VARCHAR2(10));',
+      'CREATE OR REPLACE TYPE t AS OBJECT (a NUMBER, MEMBER FUNCTION f RETURN NUMBER, MEMBER PROCEDURE p);',
+      'CREATE OR REPLACE TYPE t AS OBJECT (a NUMBER, STATIC FUNCTION f RETURN NUMBER);',
+      'CREATE OR REPLACE TYPE t AS VARRAY(5) OF VARCHAR2(10);',
+      'CREATE OR REPLACE TYPE t AS TABLE OF NUMBER;'
+    ];
+
+    validStatements.forEach(sql => {
+      it(`should not find errors for "${sql}"`, () => {
+        expect(oracleSyntaxParser.parseSyntax(sql, '')).toBeFalsy();
+      });
+    });
+
+    it('should still find errors for an invalid statement', () => {
+      expect(oracleSyntaxParser.parseSyntax('SELECT * FROM v$session WHERE;', '')).toBeTruthy();
+    });
+  });
 });

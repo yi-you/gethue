@@ -61,5 +61,7 @@ DeleteStatement_EDIT
    {
      parser.suggestKeywords(['RETURNING']);
    }
+ | 'DELETE' 'FROM' TableReference 'RETURNING' ReturningClauseBody_EDIT
+ | 'DELETE' 'FROM' TableReference WhereClause 'RETURNING' ReturningClauseBody_EDIT
  | 'DELETE' TableReference_EDIT OptionalWhereClause OptionalReturningClause
  ;

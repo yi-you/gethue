@@ -135,7 +135,21 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     "SELECT LISTAGG(ename, ',') WITHIN GROUP (ORDER BY ename) FROM emp;",
     'SELECT x FROM t GROUP BY ROLLUP(x, y);',
     'SELECT x FROM t GROUP BY CUBE(x, y);',
-    'SELECT e.deptno, SUM(e.sal) OVER (PARTITION BY e.deptno ORDER BY e.sal) FROM emp e;'
+    'SELECT e.deptno, SUM(e.sal) OVER (PARTITION BY e.deptno ORDER BY e.sal) FROM emp e;',
+    'SELECT SUM(x) OVER (ORDER BY z ROWS UNBOUNDED PRECEDING) FROM t;',
+    'SELECT SUM(x) OVER (ORDER BY z RANGE UNBOUNDED PRECEDING) FROM t;',
+    'SELECT SUM(x) OVER (ORDER BY z ROWS CURRENT ROW) FROM t;',
+    'SELECT SUM(x) OVER (ORDER BY z RANGE CURRENT ROW) FROM t;',
+    'SELECT PERCENT_RANK() OVER (ORDER BY x) FROM t;',
+    'SELECT NTILE(4) OVER (ORDER BY x) FROM t;',
+    'SELECT CUME_DIST() OVER (ORDER BY x) FROM t;',
+    'SELECT LAST_VALUE(x IGNORE NULLS) OVER (ORDER BY y) FROM t;',
+    'SELECT LAG(x IGNORE NULLS) OVER (ORDER BY y) FROM t;',
+    'SELECT LAG(x) IGNORE NULLS OVER (ORDER BY y) FROM t;',
+    'SELECT FIRST_VALUE(x RESPECT NULLS) OVER (ORDER BY y) FROM t;',
+    "SELECT LISTAGG(name, ',') ON OVERFLOW TRUNCATE WITHIN GROUP (ORDER BY name) FROM t;",
+    "SELECT LISTAGG(DISTINCT name, ',') WITHIN GROUP (ORDER BY name) FROM t;",
+    'SELECT x FROM t GROUP BY GROUPING SETS ((x), (y), ());'
   ]);
 
   assertValidStatements('Set operators', [
@@ -198,6 +212,8 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT * FROM sales UNPIVOT (amount FOR month IN (jan, feb));',
     'SELECT * FROM sales UNPIVOT (amount FOR month IN (jan AS jan_amount, feb AS feb_amount));',
     'SELECT * FROM sales UNPIVOT INCLUDE NULLS (amount FOR month IN (jan, feb));',
+    'SELECT * FROM sales UNPIVOT EXCLUDE NULLS (amount FOR month IN (jan, feb));',
+    'SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1 AS jan, 2 AS feb));',
     'SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1, 2)) WHERE amount > 0;'
   ]);
 
@@ -210,6 +226,21 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT * FROM a, b, c WHERE a.id = b.id(+) AND b.id = c.id(+);',
     'SELECT * FROM a JOIN b ON a.x = b.x(+);',
     'SELECT * FROM a, b WHERE a.id = b.id(+) ORDER BY a.id;'
+  ]);
+
+  assertValidStatements('Expressions', [
+    "SELECT * FROM t WHERE x LIKE 'a%' ESCAPE '\\';",
+    "SELECT * FROM t WHERE x NOT LIKE 'a%' ESCAPE '\\';",
+    "SELECT INTERVAL '1' YEAR FROM dual;",
+    "SELECT INTERVAL '1-2' YEAR TO MONTH FROM dual;",
+    "SELECT INTERVAL '1 2:3' DAY TO MINUTE FROM dual;",
+    "SELECT INTERVAL '5' HOUR FROM dual;",
+    "SELECT SYSDATE + INTERVAL '1' DAY FROM dual;",
+    "SELECT EXTRACT(YEAR FROM DATE '2020-01-01') FROM dual;",
+    "SELECT EXTRACT(HOUR FROM TIMESTAMP '2020-01-01 00:00:00') FROM dual;",
+    'SELECT * FROM t ORDER BY x NULLS LAST, y NULLS FIRST;',
+    'SELECT * FROM t ORDER BY x ASC NULLS FIRST;',
+    'SELECT * FROM t ORDER BY x DESC NULLS LAST;'
   ]);
 
   assertValidStatements('Lexical elements', [
@@ -230,6 +261,16 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
     'SELECT &name FROM dual;',
     "SELECT '&name' FROM dual;",
     'SELECT * FROM t WHERE x = &name;',
+    "SELECT q'!a;b!' FROM dual;",
+    "SELECT q'Xa;bX' FROM dual;",
+    'SELECT &&name FROM dual;',
+    'SELECT &1 FROM dual;',
+    'SELECT * FROM t WHERE x = &&name;',
+    'SELECT * FROM t WHERE x = &1;',
+    'SELECT &name. FROM dual;',
+    "SELECT REPLACE('a', 'a', 'b') FROM dual;",
+    'SELECT ROWID, UROWID FROM t;',
+    'SELECT * FROM emp WHERE rowid = :rid;',
     'SELECT /*+ FULL(t) */ * FROM t;',
     'SELECT /*+ leading(e d) use_nl(d) */ * FROM e, d;',
     'SELECT * FROM t WHERE /*+ hint */ x = 1;',
@@ -1332,6 +1373,403 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
         }
       });
     });
+
+    it('should suggest tables for "INSERT ALL INTO |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT ALL INTO ',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false,
+          suggestTables: {},
+          suggestDatabases: { appendDot: true }
+        }
+      });
+    });
+
+    it('should suggest tables for "INSERT FIRST WHEN x > 1 THEN INTO |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT FIRST WHEN x > 1 THEN INTO ',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false,
+          suggestTables: {},
+          suggestDatabases: { appendDot: true }
+        }
+      });
+    });
+
+    it('should suggest columns for "SELECT SUM(x) KEEP (DENSE_RANK FIRST ORDER BY |)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT SUM(x) KEEP (DENSE_RANK FIRST ORDER BY ',
+        afterCursor: ') FROM t',
+        expectedResult: {
+          lowerCase: false,
+          suggestFunctions: {},
+          suggestColumns: {
+            source: 'select',
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest ORDER BY for "SELECT SUM(x) KEEP (DENSE_RANK FIRST |)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT SUM(x) KEEP (DENSE_RANK FIRST ',
+        afterCursor: ') FROM t',
+        containsKeywords: ['ORDER BY'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest the window frame forms for "SELECT SUM(x) OVER (ORDER BY z ROWS |)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT SUM(x) OVER (ORDER BY z ROWS ',
+        afterCursor: ') FROM t',
+        containsKeywords: ['BETWEEN', 'UNBOUNDED PRECEDING', 'CURRENT ROW'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest PRECEDING for "SELECT SUM(x) OVER (ORDER BY z ROWS UNBOUNDED |)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT SUM(x) OVER (ORDER BY z ROWS UNBOUNDED ',
+        afterCursor: ') FROM t',
+        containsKeywords: ['PRECEDING'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest the window frame forms for "SELECT SUM(x) OVER (ORDER BY z |) FROM t"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT SUM(x) OVER (ORDER BY z ',
+        afterCursor: ') FROM t',
+        containsKeywords: ['RANGE BETWEEN', 'ROWS BETWEEN', 'ROWS UNBOUNDED PRECEDING'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest NULLS FIRST / NULLS LAST for "SELECT * FROM t ORDER BY x |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t ORDER BY x ',
+        afterCursor: '',
+        containsKeywords: ['ASC', 'DESC', 'NULLS FIRST', 'NULLS LAST'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest NULLS FIRST / NULLS LAST for "SELECT * FROM t ORDER BY x ASC |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t ORDER BY x ASC ',
+        afterCursor: '',
+        containsKeywords: ['NULLS FIRST', 'NULLS LAST'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest FIRST / LAST for "SELECT * FROM t ORDER BY x NULLS |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t ORDER BY x NULLS ',
+        afterCursor: '',
+        containsKeywords: ['FIRST', 'LAST'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest SETS for "SELECT x FROM t GROUP BY GROUPING |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT x FROM t GROUP BY GROUPING ',
+        afterCursor: '',
+        containsKeywords: ['SETS'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest "(" for "SELECT x FROM t GROUP BY GROUPING SETS |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT x FROM t GROUP BY GROUPING SETS ',
+        afterCursor: '',
+        containsKeywords: ['('],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest CONNECT BY for "SELECT * FROM t START WITH id = 1 |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t START WITH id = 1 ',
+        afterCursor: '',
+        containsKeywords: ['CONNECT BY', 'ORDER BY', 'FETCH'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest columns and functions for "SELECT * FROM t START WITH id = 1 CONNECT BY |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t START WITH id = 1 CONNECT BY ',
+        afterCursor: '',
+        containsKeywords: ['CASE', 'EXISTS', 'NOT'],
+        expectedResult: {
+          lowerCase: false,
+          suggestFunctions: {},
+          suggestColumns: {
+            source: 'where',
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns and functions for "INSERT INTO t (a) VALUES (1) RETURNING |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'INSERT INTO t (a) VALUES (1) RETURNING ',
+        afterCursor: '',
+        containsKeywords: ['CASE', 'NULL', 'EXISTS'],
+        expectedResult: {
+          lowerCase: false,
+          suggestFunctions: {},
+          suggestColumns: {
+            source: 'select',
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns for "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET t.| = s.a"', () => {
+      assertAutoComplete({
+        beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET t.',
+        afterCursor: ' = s.a',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest values, columns and functions for "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = ',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false,
+          suggestValues: {},
+          suggestFunctions: {},
+          suggestKeywords: ['CASE', 'FALSE', 'NULL', 'TRUE', 'EXISTS', 'NOT'],
+          suggestIdentifiers: [{ name: 't.', type: 'table' }, { name: 's.', type: 'table' }],
+          suggestColumns: {
+            types: ['COLREF'],
+            tables: [{ identifierChain: [{ name: 't' }] }, { identifierChain: [{ name: 's' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns for "CREATE TABLE t (id NUMBER) PARTITION BY RANGE (|)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (',
+        afterCursor: ')',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest PARTITION for "CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) (|"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) (',
+        afterCursor: ')',
+        containsKeywords: ['PARTITION'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest IDENTITY for "CREATE TABLE t (id NUMBER GENERATED ALWAYS AS |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE TABLE t (id NUMBER GENERATED ALWAYS AS ',
+        afterCursor: ')',
+        containsKeywords: ['IDENTITY'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest columns for "CREATE INDEX idx ON t (|)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE INDEX idx ON t (',
+        afterCursor: ')',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns for "CREATE INDEX idx ON t (a, |)"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE INDEX idx ON t (a, ',
+        afterCursor: ')',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest WITH for "CREATE SEQUENCE s START |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE SEQUENCE s START ',
+        afterCursor: '',
+        containsKeywords: ['WITH'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest BY for "CREATE SEQUENCE s INCREMENT |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE SEQUENCE s INCREMENT ',
+        afterCursor: '',
+        containsKeywords: ['BY'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest INDEX for "CREATE UNIQUE |" and SYNONYM for "CREATE PUBLIC |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE UNIQUE ',
+        afterCursor: '',
+        containsKeywords: ['INDEX'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+      assertAutoComplete({
+        beforeCursor: 'CREATE PUBLIC ',
+        afterCursor: '',
+        containsKeywords: ['SYNONYM'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest columns for "COMMENT ON COLUMN t.|"', () => {
+      assertAutoComplete({
+        beforeCursor: 'COMMENT ON COLUMN t.',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 't' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns for "SELECT * FROM (SELECT dept, job, sal FROM emp) PIVOT (SUM(sal) FOR | IN (\'CLERK\'))"', () => {
+      assertAutoComplete({
+        beforeCursor: "SELECT * FROM (SELECT dept, job, sal FROM emp) PIVOT (SUM(sal) FOR ",
+        afterCursor: " IN ('CLERK'))",
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 'emp' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest columns for "SELECT * FROM sales UNPIVOT (| FOR month IN (jan, feb))"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM sales UNPIVOT (',
+        afterCursor: ' FOR month IN (jan, feb))',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            tables: [{ identifierChain: [{ name: 'sales' }] }]
+          }
+        }
+      });
+    });
+
+    it('should suggest LOCKED for "SELECT * FROM t FOR UPDATE SKIP |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT * FROM t FOR UPDATE SKIP ',
+        afterCursor: '',
+        containsKeywords: ['LOCKED'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest CONSTRAINTS for "DROP TABLE t CASCADE |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'DROP TABLE t CASCADE ',
+        afterCursor: '',
+        containsKeywords: ['CONSTRAINTS'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    it('should suggest PROCEDURE / FUNCTION / PACKAGE / TRIGGER / TYPE for "CREATE OR REPLACE |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'CREATE OR REPLACE ',
+        afterCursor: '',
+        containsKeywords: ['PROCEDURE', 'FUNCTION', 'PACKAGE', 'TRIGGER', 'TYPE', 'VIEW', 'SYNONYM'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
+    // Oracle has no WITH RECURSIVE, only a CTE name can follow WITH.
+    it('should suggest nothing for "WITH |"', () => {
+      assertAutoComplete({
+        beforeCursor: 'WITH ',
+        afterCursor: '',
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
   });
 
   describe('Locations', () => {
@@ -1553,6 +1991,16 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
         ]
       });
     });
+
+    it('should report CREATE TABLE for "CREATE GLOBAL TEMPORARY TABLE t (a NUMBER);"', () => {
+      assertLocations({
+        beforeCursor: 'CREATE GLOBAL TEMPORARY TABLE t (a NUMBER);',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 43 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE TABLE' }
+        ]
+      });
+    });
     // prettier-ignore-end
   });
 
@@ -1561,97 +2009,10 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
   // here (skipped) so the gaps are traceable, see the Oracle 19c coverage audit report.
   // ---------------------------------------------------------------------------------------
   describe.skip('Known gaps (see report)', () => {
-    describe('Parsing errors: analytic / aggregate functions', () => {
-      // Window frame without BETWEEN is not accepted (WindowSpec only supports
-      // "<n> PRECEDING", "BETWEEN ..." and "UNBOUNDED <n> PRECEDING" forms).
-      it('should parse "ROWS UNBOUNDED PRECEDING" and "RANGE UNBOUNDED PRECEDING" window frames', () => {
-        assertValidStatement('SELECT SUM(x) OVER (ORDER BY z ROWS UNBOUNDED PRECEDING) FROM t;');
-        assertValidStatement('SELECT SUM(x) OVER (ORDER BY z RANGE UNBOUNDED PRECEDING) FROM t;');
-      });
-
-      it('should parse "ROWS CURRENT ROW" and "RANGE CURRENT ROW" window frames', () => {
-        assertValidStatement('SELECT SUM(x) OVER (ORDER BY z ROWS CURRENT ROW) FROM t;');
-        assertValidStatement('SELECT SUM(x) OVER (ORDER BY z RANGE CURRENT ROW) FROM t;');
-      });
-
-      // PERCENT_RANK / NTILE / CUME_DIST / NTILE are missing from the analytic function list
-      it('should parse PERCENT_RANK() / NTILE() / CUME_DIST() with an OVER clause', () => {
-        assertValidStatement('SELECT PERCENT_RANK() OVER (ORDER BY x) FROM t;');
-        assertValidStatement('SELECT NTILE(4) OVER (ORDER BY x) FROM t;');
-        assertValidStatement('SELECT CUME_DIST() OVER (ORDER BY x) FROM t;');
-      });
-
-      it('should parse the IGNORE NULLS null treatment of analytic functions', () => {
-        assertValidStatement('SELECT LAST_VALUE(x IGNORE NULLS) OVER (ORDER BY y) FROM t;');
-        assertValidStatement('SELECT LAG(x IGNORE NULLS) OVER (ORDER BY y) FROM t;');
-        assertValidStatement('SELECT LAG(x) IGNORE NULLS OVER (ORDER BY y) FROM t;');
-        assertValidStatement('SELECT FIRST_VALUE(x RESPECT NULLS) OVER (ORDER BY y) FROM t;');
-      });
-
-      it('should parse LISTAGG overflow handling and DISTINCT measure', () => {
-        assertValidStatement("SELECT LISTAGG(name, ',') ON OVERFLOW TRUNCATE WITHIN GROUP (ORDER BY name) FROM t;");
-        assertValidStatement("SELECT LISTAGG(DISTINCT name, ',') WITHIN GROUP (ORDER BY name) FROM t;");
-      });
-
-      it('should parse GROUPING SETS', () => {
-        assertValidStatement('SELECT x FROM t GROUP BY GROUPING SETS ((x), (y), ());');
-      });
-
-      it('should parse NULLS FIRST / NULLS LAST in ORDER BY', () => {
-        assertValidStatement('SELECT * FROM t ORDER BY x NULLS LAST, y NULLS FIRST;');
-        assertValidStatement('SELECT * FROM t ORDER BY x ASC NULLS FIRST;');
-      });
-    });
-
     describe('Parsing errors: PIVOT / UNPIVOT', () => {
-      it('should parse an alias in the PIVOT IN list', () => {
-        assertValidStatement("SELECT * FROM sales PIVOT (SUM(amount) FOR month IN (1 AS jan, 2 AS feb));");
-      });
-
-      it('should parse UNPIVOT INCLUDE NULLS / EXCLUDE NULLS', () => {
-        assertValidStatement('SELECT * FROM sales UNPIVOT INCLUDE NULLS (amount FOR month IN (jan, feb));');
-        assertValidStatement('SELECT * FROM sales UNPIVOT EXCLUDE NULLS (amount FOR month IN (jan, feb));');
-      });
-
       it('should parse a multi-column PIVOT / UNPIVOT column list', () => {
         assertValidStatement('SELECT * FROM sales PIVOT (SUM(amount) FOR (month, year) IN ((1, 2)));');
         assertValidStatement('SELECT * FROM sales UNPIVOT ((amount, qty) FOR month IN ((1, 2), (3, 4)));');
-      });
-    });
-
-    describe('Parsing errors: lexer', () => {
-      // Only the [] {} () <> q-quote delimiters are supported, arbitrary delimiters are not.
-      it('should parse q-quoted strings with arbitrary delimiters', () => {
-        assertValidStatement("SELECT q'!a;b!' FROM dual;");
-        assertValidStatement("SELECT q'Xa;bX' FROM dual;");
-      });
-
-      // &&name and &1 are not lexed as substitution variables.
-      it('should parse &&name and &1 substitution variables', () => {
-        assertValidStatement('SELECT &&name FROM dual;');
-        assertValidStatement('SELECT &1 FROM dual;');
-        assertValidStatement('SELECT * FROM t WHERE x = &&name;');
-        assertValidStatement('SELECT * FROM t WHERE x = &1;');
-        assertValidStatement('SELECT &name. FROM dual;');
-      });
-
-      // REPLACE / ROWID / UROWID are reserved lexer tokens and cannot be used as a
-      // function or a pseudo column.
-      it('should parse REPLACE(), ROWID and UROWID', () => {
-        assertValidStatement("SELECT REPLACE('a', 'a', 'b') FROM dual;");
-        assertValidStatement('SELECT ROWID, UROWID FROM t;');
-      });
-
-      it('should parse INTERVAL literals and EXTRACT()', () => {
-        assertValidStatement("SELECT INTERVAL '1' YEAR FROM dual;");
-        assertValidStatement("SELECT INTERVAL '1-2' YEAR TO MONTH FROM dual;");
-        assertValidStatement("SELECT INTERVAL '1 2:3' DAY TO MINUTE FROM dual;");
-        assertValidStatement("SELECT EXTRACT(YEAR FROM DATE '2020-01-01') FROM dual;");
-        assertValidStatement("SELECT EXTRACT(HOUR FROM TIMESTAMP '2020-01-01 00:00:00') FROM dual;");
-      });
-
-      it('should parse LIKE ... ESCAPE', () => {
-        assertValidStatement("SELECT * FROM t WHERE x LIKE 'a%' ESCAPE '\\';");
       });
     });
 
@@ -1714,317 +2075,6 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
       });
     });
 
-    describe('Missing completions', () => {
-      // HierarchicalClause_EDIT has no rule for a cursor after a complete
-      // START WITH / CONNECT BY expression.
-      it('should suggest CONNECT BY for "SELECT * FROM t START WITH id = 1 |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT * FROM t START WITH id = 1 ',
-          afterCursor: '',
-          containsKeywords: ['CONNECT BY', 'ORDER BY', 'FETCH'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest columns and functions for "SELECT * FROM t START WITH id = 1 CONNECT BY |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT * FROM t START WITH id = 1 CONNECT BY ',
-          afterCursor: '',
-          containsKeywords: ['CASE', 'EXISTS', 'NOT'],
-          expectedResult: {
-            lowerCase: false,
-            suggestFunctions: {},
-            suggestColumns: {
-              source: 'where',
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      // The INSERT ALL INTO edit rule requires the trailing subquery.
-      it('should suggest tables for "INSERT ALL INTO |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'INSERT ALL INTO ',
-          afterCursor: '',
-          expectedResult: {
-            lowerCase: false,
-            suggestTables: {},
-            suggestDatabases: { appendDot: true }
-          }
-        });
-      });
-
-      it('should suggest tables for "INSERT FIRST WHEN x > 1 THEN INTO |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'INSERT FIRST WHEN x > 1 THEN INTO ',
-          afterCursor: '',
-          expectedResult: {
-            lowerCase: false,
-            suggestTables: {},
-            suggestDatabases: { appendDot: true }
-          }
-        });
-      });
-
-      it('should suggest columns for "INSERT INTO t (a) VALUES (1) RETURNING |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'INSERT INTO t (a) VALUES (1) RETURNING ',
-          afterCursor: '',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              source: 'select',
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest columns for "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET t.| = s.a"', () => {
-        assertAutoComplete({
-          beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET t.',
-          afterCursor: ' = s.a',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest values for "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a = ',
-          afterCursor: '',
-          expectedResult: {
-            lowerCase: false,
-            suggestValues: {},
-            suggestColumns: {
-              types: ['COLREF'],
-              tables: [{ identifierChain: [{ name: 't' }] }, { identifierChain: [{ name: 's' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest columns for "SELECT SUM(x) KEEP (DENSE_RANK FIRST ORDER BY |)"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT SUM(x) KEEP (DENSE_RANK FIRST ORDER BY ',
-          afterCursor: ') FROM t',
-          expectedResult: {
-            lowerCase: false,
-            suggestFunctions: {},
-            suggestColumns: {
-              source: 'select',
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest ORDER BY for "SELECT SUM(x) KEEP (DENSE_RANK FIRST |)"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT SUM(x) KEEP (DENSE_RANK FIRST ',
-          afterCursor: ') FROM t',
-          containsKeywords: ['ORDER BY'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest columns for "CREATE TABLE t (id NUMBER) PARTITION BY RANGE (|)"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (',
-          afterCursor: ')',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest PARTITION for "CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) (|"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE TABLE t (id NUMBER) PARTITION BY RANGE (id) (',
-          afterCursor: ')',
-          containsKeywords: ['PARTITION'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest IDENTITY for "CREATE TABLE t (id NUMBER GENERATED ALWAYS AS |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE TABLE t (id NUMBER GENERATED ALWAYS AS ',
-          afterCursor: ')',
-          containsKeywords: ['IDENTITY'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest columns for "CREATE INDEX idx ON t (|)"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE INDEX idx ON t (',
-          afterCursor: ')',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest columns for "CREATE INDEX idx ON t (a, |)"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE INDEX idx ON t (a, ',
-          afterCursor: ')',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest WITH for "CREATE SEQUENCE s START |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE SEQUENCE s START ',
-          afterCursor: '',
-          containsKeywords: ['WITH'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest BY for "CREATE SEQUENCE s INCREMENT |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE SEQUENCE s INCREMENT ',
-          afterCursor: '',
-          containsKeywords: ['BY'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest INDEX for "CREATE UNIQUE |" and SYNONYM for "CREATE PUBLIC |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE UNIQUE ',
-          afterCursor: '',
-          containsKeywords: ['INDEX'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-        assertAutoComplete({
-          beforeCursor: 'CREATE PUBLIC ',
-          afterCursor: '',
-          containsKeywords: ['SYNONYM'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest columns for "COMMENT ON COLUMN t.|"', () => {
-        assertAutoComplete({
-          beforeCursor: 'COMMENT ON COLUMN t.',
-          afterCursor: '',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 't' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest columns for "SELECT * FROM (SELECT dept, job, sal FROM emp) PIVOT (SUM(sal) FOR | IN (\'CLERK\'))"', () => {
-        assertAutoComplete({
-          beforeCursor: "SELECT * FROM (SELECT dept, job, sal FROM emp) PIVOT (SUM(sal) FOR ",
-          afterCursor: " IN ('CLERK'))",
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 'emp' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest columns for "SELECT * FROM sales UNPIVOT (| FOR month IN (jan, feb))"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT * FROM sales UNPIVOT (',
-          afterCursor: ' FOR month IN (jan, feb))',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              tables: [{ identifierChain: [{ name: 'sales' }] }]
-            }
-          }
-        });
-      });
-
-      it('should suggest LOCKED for "SELECT * FROM t FOR UPDATE SKIP |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT * FROM t FOR UPDATE SKIP ',
-          afterCursor: '',
-          containsKeywords: ['LOCKED'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      it('should suggest CONSTRAINTS for "DROP TABLE t CASCADE |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'DROP TABLE t CASCADE ',
-          afterCursor: '',
-          containsKeywords: ['CONSTRAINTS'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      // The PL/SQL object keywords are not part of the grammar yet.
-      it('should suggest PROCEDURE / FUNCTION / PACKAGE / TRIGGER / TYPE for "CREATE OR REPLACE |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'CREATE OR REPLACE ',
-          afterCursor: '',
-          containsKeywords: ['PROCEDURE', 'FUNCTION', 'PACKAGE', 'TRIGGER', 'TYPE', 'VIEW', 'SYNONYM'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-
-      // No suggestions at all for a CTE name.
-      it('should suggest keywords for "WITH |" and "WITH t AS (SELECT 1 FROM dual), |"', () => {
-        assertAutoComplete({
-          beforeCursor: 'WITH ',
-          afterCursor: '',
-          containsKeywords: ['RECURSIVE'],
-          expectedResult: {
-            lowerCase: false
-          }
-        });
-      });
-    });
-
     describe('Location errors', () => {
       // The statement type refinement only gets a 20 character window (lexer.upcomingInput())
       // so "CREATE OR REPLACE VIEW / SYNONYM / PROCEDURE ..." falls back to CREATE TABLE.
@@ -2051,16 +2101,6 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
           expectedLocations: [
             { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 34 } },
             { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE SYNONYM' }
-          ]
-        });
-      });
-
-      it('should report CREATE TABLE for "CREATE GLOBAL TEMPORARY TABLE t (a NUMBER);"', () => {
-        assertLocations({
-          beforeCursor: 'CREATE GLOBAL TEMPORARY TABLE t (a NUMBER);',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 43 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE TABLE' }
           ]
         });
       });

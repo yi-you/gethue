@@ -152,6 +152,37 @@ NonReservedKeyword
  | 'ROLLBACK'
  | 'SAVEPOINT'
  | 'VARRAY'
+ | 'TYPE'
+ | 'NEXT'
+ | 'FIRST'
+ | 'LAST'
+ | 'KEY'
+ | 'FUNCTION'
+ | 'READ'
+ | 'LIST'
+ | 'CACHE'
+ | 'ENABLE'
+ | 'FORCE'
+ | 'PLAN'
+ | 'YEAR'
+ | 'MONTH'
+ | 'DAY'
+ | 'HOUR'
+ | 'MINUTE'
+ | 'SECOND'
+ | 'RENAME'
+ | 'REPLACE'
+ | 'ROWID'
+ | 'UROWID'
+ | 'COMPILE'
+ | 'DEBUG'
+ | 'REBUILD'
+ | 'UNUSABLE'
+ | 'MONITORING'
+ | 'NOMONITORING'
+ | 'USAGE'
+ | 'ONLINE'
+ | 'OBJECT'
  ;
 
 RegularIdentifier
@@ -488,6 +519,10 @@ ParenthesizedColumnList
 ParenthesizedColumnList_EDIT
  : '(' ColumnList_EDIT RightParenthesisOrError
  | '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns();
+   }
+ | '(' ColumnList ',' AnyCursor RightParenthesisOrError
    {
      parser.suggestColumns();
    }
@@ -869,8 +904,35 @@ ValueExpressionList_EDIT
  ;
 
 InValueList
+ : InValue
+ | InValueList ',' InValue
+ ;
+
+// Values in INSERT / MERGE ... VALUES (...) lists: literals, columns, functions,
+// optionally negated or combined with an arithmetic operator (e.g. -1, 2 + 3).
+InValue
  : NonParenthesizedValueExpressionPrimary
- | InValueList ',' NonParenthesizedValueExpressionPrimary
+ | '-' NonParenthesizedValueExpressionPrimary %prec NEGATION
+   {
+     $$ = $2;
+     $2.types = ['NUMBER'];
+     parser.extractExpressionText($$, $1, $2);
+   }
+ | NonParenthesizedValueExpressionPrimary '-' NonParenthesizedValueExpressionPrimary
+   {
+     $$ = { types: ['NUMBER'] };
+     parser.extractExpressionText($$, $1, $2, $3);
+   }
+ | NonParenthesizedValueExpressionPrimary 'ARITHMETIC_OPERATOR' NonParenthesizedValueExpressionPrimary
+   {
+     $$ = { types: ['NUMBER'] };
+     parser.extractExpressionText($$, $1, $2, $3);
+   }
+ | NonParenthesizedValueExpressionPrimary '||' NonParenthesizedValueExpressionPrimary
+   {
+     $$ = { types: ['STRING'] };
+     parser.extractExpressionText($$, $1, $2, $3);
+   }
  ;
 
 NonParenthesizedValueExpressionPrimary
@@ -952,8 +1014,13 @@ ExactNumericLiteral
 
 ApproximateNumericLiteral
  : UNSIGNED_INTEGER_E 'UNSIGNED_INTEGER'                        -> $1 + $2
+ | UNSIGNED_INTEGER_E '-' 'UNSIGNED_INTEGER'                     -> $1 + $2 + $3
+ | UNSIGNED_INTEGER_E 'ARITHMETIC_OPERATOR' 'UNSIGNED_INTEGER'   -> $1 + $2 + $3
  | '.' UNSIGNED_INTEGER_E 'UNSIGNED_INTEGER'                    -> $1 + $2 + $3
+ | '.' UNSIGNED_INTEGER_E '-' 'UNSIGNED_INTEGER'                 -> $1 + $2 + $3 + $4
  | 'UNSIGNED_INTEGER' '.' UNSIGNED_INTEGER_E 'UNSIGNED_INTEGER' -> $1 + $2 + $3 + $4
+ | 'UNSIGNED_INTEGER' '.' UNSIGNED_INTEGER_E '-' 'UNSIGNED_INTEGER' -> $1 + $2 + $3 + $4 + $5
+ | 'UNSIGNED_INTEGER' '.' UNSIGNED_INTEGER_E 'ARITHMETIC_OPERATOR' 'UNSIGNED_INTEGER' -> $1 + $2 + $3 + $4 + $5
  ;
 
 GeneralLiteral
@@ -1109,6 +1176,27 @@ TablePrimary_EDIT
      }
    }
  | DerivedTable OptionalCorrelationName_EDIT
+ | TableOrQueryName OptionalCorrelationName OptionalPivotClause_EDIT
+   {
+     if ($2) {
+       $1.alias = $2.alias;
+       parser.addTableAliasLocation($2.location, $2.alias, $1.identifierChain);
+     }
+     parser.addTablePrimary($1);
+   }
+ | DerivedTable OptionalCorrelationName OptionalPivotClause_EDIT
+   {
+     if ($2) {
+       parser.addTablePrimary({ subQueryAlias: $2.alias });
+       parser.addSubqueryAliasLocation($2.location, $2.alias, $1.identifierChain);
+     } else if ($1.tablePrimaries && parser.yy.result.suggestColumns && !parser.yy.result.suggestColumns.tables) {
+       // Without an alias the pivot clause still refers to the columns of the inner query.
+       parser.yy.result.suggestColumns.tables = $1.tablePrimaries
+         .filter(function (tablePrimary) { return !tablePrimary.subQueryAlias && tablePrimary.identifierChain; })
+         .map(function (tablePrimary) { return { identifierChain: tablePrimary.identifierChain.concat() }; });
+       parser.yy.result.suggestColumns.linked = true;
+     }
+   }
  ;
 
 TableOrQueryName
@@ -1183,7 +1271,10 @@ TableSubQueryInner
        parser.expandIdentifierChain({ wrapper: column });
        delete column.linked;
      });
+     var tablePrimaries = parser.yy.latestTablePrimaries;
      parser.popQueryState(subQuery);
+     // Kept for the pivot clause of a derived table without alias, not part of the result.
+     Object.defineProperty(subQuery, 'tablePrimaries', { value: tablePrimaries, enumerable: false });
      $$ = subQuery;
    }
  ;
@@ -1338,7 +1429,12 @@ OptionalOrderByAndWindow_EDIT
         keywords = parser.createWeightedKeywords($1.suggestKeywords, 2);
       }
       if (!$3) {
-        keywords = keywords.concat([{ value: 'RANGE BETWEEN', weight: 1 }, { value: 'ROWS BETWEEN', weight: 1 }]);
+        keywords = keywords.concat([
+          { value: 'RANGE BETWEEN', weight: 1 },
+          { value: 'ROWS BETWEEN', weight: 1 },
+          { value: 'ROWS UNBOUNDED PRECEDING', weight: 1 },
+          { value: 'RANGE UNBOUNDED PRECEDING', weight: 1 }
+        ]);
       }
       parser.suggestKeywords(keywords);
     }
@@ -1352,13 +1448,22 @@ OptionalWindowSpec
 
 WindowSpec
  : RowsOrRange 'BETWEEN' PopLexerState OptionalCurrentOrPreceding OptionalAndFollowing
- | RowsOrRange 'UNBOUNDED' PopLexerState OptionalCurrentOrPreceding OptionalAndFollowing
+ | RowsOrRange 'UNBOUNDED' PopLexerState 'PRECEDING'
+ | RowsOrRange 'CURRENT' 'ROW'
  ;
 
 WindowSpec_EDIT
  : RowsOrRange 'CURSOR'
    {
-     parser.suggestKeywords(['BETWEEN']);
+     parser.suggestKeywords(['BETWEEN', 'UNBOUNDED PRECEDING', 'CURRENT ROW']);
+   }
+ | RowsOrRange 'CURRENT' 'CURSOR'
+   {
+     parser.suggestKeywords(['ROW']);
+   }
+ | RowsOrRange 'UNBOUNDED' PopLexerState 'CURSOR'
+   {
+     parser.suggestKeywords(['PRECEDING']);
    }
  | RowsOrRange 'BETWEEN' PopLexerState OptionalCurrentOrPreceding OptionalAndFollowing 'CURSOR'
    {
@@ -1370,8 +1475,6 @@ WindowSpec_EDIT
    }
  | RowsOrRange 'BETWEEN' PopLexerState OptionalCurrentOrPreceding_EDIT OptionalAndFollowing
  | RowsOrRange 'BETWEEN' PopLexerState OptionalCurrentOrPreceding OptionalAndFollowing_EDIT
- | RowsOrRange 'UNBOUNDED' PopLexerState OptionalCurrentOrPreceding 'CURSOR'
- | RowsOrRange 'UNBOUNDED' PopLexerState OptionalCurrentOrPreceding_EDIT
  ;
 
 PopLexerState

@@ -587,6 +587,48 @@ PlSqlCreateStatement
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlTriggerDeclaration
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlPackageDeclaration
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlTypeBodyDeclaration
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlTypeSpecDeclaration
+ ;
+
+PlSqlTypeSpecDeclaration
+ : 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs PlSqlTypeSpecBody
+ ;
+
+PlSqlTypeSpecBody
+ : 'OBJECT' '(' ')'
+ | 'OBJECT' '(' PlSqlTypeSpecMemberList ')'
+ | '(' ')'
+ | '(' PlSqlTypeSpecMemberList ')'
+ | 'TABLE' 'OF' PlSqlTypeSpec OptionalPlSqlNotNull OptionalPlSqlIndexBy
+ | 'VARRAY' '(' 'UNSIGNED_INTEGER' ')' 'OF' PlSqlTypeSpec OptionalPlSqlNotNull
+ | 'VARRAY' 'OF' PlSqlTypeSpec OptionalPlSqlNotNull
+ ;
+
+PlSqlTypeSpecMemberList
+ : PlSqlTypeSpecMember
+ | PlSqlTypeSpecMemberList ',' PlSqlTypeSpecMember
+ ;
+
+PlSqlTypeSpecMember
+ : RegularOrBacktickedIdentifier PlSqlAttributeTypeSpec OptionalPlSqlNotNull
+ | RegularOrBacktickedIdentifier PlSqlFunctionHeading PlSqlOptionalSemicolon
+ | RegularOrBacktickedIdentifier PlSqlProcedureHeading PlSqlOptionalSemicolon
+ | PlSqlFunctionHeading PlSqlOptionalSemicolon
+ | PlSqlProcedureHeading PlSqlOptionalSemicolon
+ ;
+
+// Attribute types in a type spec: a bare unqualified name is excluded so that
+// "MEMBER FUNCTION f ..." is not parsed as an attribute named MEMBER of type FUNCTION.
+PlSqlAttributeTypeSpec
+ : PrimitiveType
+ | PlSqlQualifiedName PERCENT_TYPE
+ | PlSqlQualifiedName PERCENT_ROWTYPE
+ | PlSqlQualifiedName '.' RegularOrBacktickedIdentifier
+ ;
+
+PlSqlOptionalSemicolon
+ :
+ | ';'
  ;
 
 PlSqlTriggerDeclaration
@@ -731,6 +773,7 @@ OptionalPlSqlBlockEnd
 
 PlSqlBlockBody_EDIT
  : 'BEGIN' PlSqlStatements_EDIT OptionalPlSqlExceptionHandler OptionalPlSqlBlockEnd
+ | 'BEGIN' PlSqlStatements OptionalPlSqlExceptionHandler_EDIT OptionalPlSqlBlockEnd
  ;
 
 PlSqlDeclarations_EDIT
@@ -785,10 +828,91 @@ PlSqlStoredSubprogram_EDIT
  | PlSqlProcedureHeading 'AS' PlSqlImplementation_EDIT
  | PlSqlFunctionHeading 'IS' PlSqlImplementation_EDIT
  | PlSqlFunctionHeading 'AS' PlSqlImplementation_EDIT
+ | PlSqlProcedureHeading_EDIT
+ | PlSqlFunctionHeading_EDIT
+ ;
+
+PlSqlProcedureHeading_EDIT
+ : 'PROCEDURE' PlSqlQualifiedName '(' AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.valueExpressionSuggest();
+   }
+ | 'PROCEDURE' PlSqlQualifiedName '(' PlSqlParameterList ',' AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.valueExpressionSuggest();
+   }
+ | 'PROCEDURE' PlSqlQualifiedName '(' RegularOrBacktickedIdentifier OptionalPlSqlParameterMode AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.suggestKeywords(['BINARY_INTEGER', 'BLOB', 'BOOLEAN', 'CLOB', 'DATE', 'NUMBER', 'PLS_INTEGER', 'SYS_REFCURSOR', 'VARCHAR2']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'PROCEDURE' PlSqlQualifiedName '(' PlSqlParameterList_EDIT ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+ ;
+
+PlSqlFunctionHeading_EDIT
+ : 'FUNCTION' PlSqlQualifiedName '(' AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.valueExpressionSuggest();
+   }
+ | 'FUNCTION' PlSqlQualifiedName '(' PlSqlParameterList ',' AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.valueExpressionSuggest();
+   }
+ | 'FUNCTION' PlSqlQualifiedName '(' RegularOrBacktickedIdentifier OptionalPlSqlParameterMode AnyCursor ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.suggestKeywords(['BINARY_INTEGER', 'BLOB', 'BOOLEAN', 'CLOB', 'DATE', 'NUMBER', 'PLS_INTEGER', 'SYS_REFCURSOR', 'VARCHAR2']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'FUNCTION' PlSqlQualifiedName '(' PlSqlParameterList_EDIT ')' PlSqlSubprogramOptions OptionalPlSqlImplementation
+ | 'FUNCTION' PlSqlQualifiedName OptionalPlSqlParameterList 'RETURN' AnyCursor PlSqlSubprogramOptions OptionalPlSqlImplementation
+   {
+     parser.suggestKeywords(['BINARY_INTEGER', 'BLOB', 'BOOLEAN', 'CLOB', 'DATE', 'NUMBER', 'PLS_INTEGER', 'SYS_REFCURSOR', 'VARCHAR2']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ ;
+
+PlSqlParameterList_EDIT
+ : AnyCursor
+ | PlSqlParameterList ',' AnyCursor
  ;
 
 PlSqlCreateStatement_EDIT
  : 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlStoredSubprogram_EDIT
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PROCEDURE' 'CURSOR'
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'FUNCTION' 'CURSOR'
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PROCEDURE' SchemaQualifiedIdentifier_EDIT
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'FUNCTION' SchemaQualifiedIdentifier_EDIT
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TRIGGER' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PACKAGE' 'CURSOR'
+   {
+     parser.suggestKeywords(['BODY']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PACKAGE' OptionalPlSqlPackageBody 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TYPE' 'CURSOR'
+   {
+     parser.suggestKeywords(['BODY']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TYPE' OptionalPlSqlPackageBody 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TRIGGER' PlSqlQualifiedName PlSqlTriggerTiming PlSqlTriggerEventList 'ON' 'CURSOR' OptionalPlSqlTriggerOptions OptionalPlSqlWhenClause PlSqlBlock
+   {
+     parser.suggestTables();
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TRIGGER' PlSqlQualifiedName PlSqlTriggerTiming PlSqlTriggerEventList 'ON' SchemaQualifiedTableIdentifier_EDIT OptionalPlSqlTriggerOptions OptionalPlSqlWhenClause PlSqlBlock
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TRIGGER' PlSqlQualifiedName PlSqlTriggerTiming PlSqlTriggerEventList 'ON' SchemaQualifiedTableIdentifier OptionalPlSqlTriggerOptions OptionalPlSqlWhenClause PlSqlBlock_EDIT
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PACKAGE' OptionalPlSqlPackageBody PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs PlSqlDeclarations_EDIT 'END' OptionalPlSqlEndLabel
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'PACKAGE' OptionalPlSqlPackageBody PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs PlSqlDeclarations_EDIT
@@ -796,11 +920,104 @@ PlSqlCreateStatement_EDIT
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TYPE' 'BODY' PlSqlQualifiedName PlSqlIsOrAs PlSqlDeclarations_EDIT 'END' OptionalPlSqlEndLabel
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TYPE' 'BODY' PlSqlQualifiedName PlSqlIsOrAs PlSqlDeclarations_EDIT
  | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable 'TYPE' 'BODY' PlSqlQualifiedName PlSqlIsOrAs OptionalPlSqlDeclarations 'END' AnyCursor
+ | 'CREATE' OptionalOrReplace OptionalPlSqlEditionable PlSqlTypeSpecDeclaration_EDIT
+ ;
+
+PlSqlTypeSpecDeclaration_EDIT
+ : 'TYPE' OptionalPlSqlPackageBody SchemaQualifiedIdentifier_EDIT
+ | 'TYPE' PlSqlQualifiedName 'CURSOR'
+   {
+     parser.suggestKeywords(['AS', 'AUTHID', 'IS']);
+   }
+ | 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs AnyCursor PlSqlTypeSpecBody
+   {
+     parser.suggestKeywords(['OBJECT', 'TABLE', 'VARRAY']);
+   }
+ | 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs 'OBJECT' '(' AnyCursor ')'
+   {
+     parser.suggestKeywords(['MEMBER', 'STATIC']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs 'OBJECT' '(' AnyCursor PlSqlTypeSpecMemberList ')'
+   {
+     parser.suggestKeywords(['MEMBER', 'STATIC']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs 'OBJECT' '(' PlSqlTypeSpecMemberList ',' AnyCursor PlSqlTypeSpecMemberList ')'
+   {
+     parser.suggestKeywords(['MEMBER', 'STATIC']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'TYPE' PlSqlQualifiedName OptionalPlSqlAuthidClause PlSqlIsOrAs '(' AnyCursor PlSqlTypeSpecMemberList ')'
+   {
+     parser.suggestKeywords(['MEMBER', 'STATIC']);
+     parser.suggestDatabases({ appendDot: true });
+   }
  ;
 
 PlSqlIfStatement_EDIT
  : 'IF' ValueExpression 'THEN' PlSqlStatements_EDIT OptionalPlSqlElsifParts OptionalPlSqlElsePart 'END' 'IF' ';'
+ | 'IF' ValueExpression 'THEN' PlSqlStatements PlSqlElsifParts_EDIT OptionalPlSqlElsePart 'END' 'IF' ';'
+ | 'IF' ValueExpression 'THEN' PlSqlStatements OptionalPlSqlElsifParts PlSqlElsePart_EDIT 'END' 'IF' ';'
  | 'IF' ValueExpression_EDIT 'THEN' PlSqlStatements 'END' 'IF' ';'
+ ;
+
+PlSqlElsifParts_EDIT
+ : PlSqlElsifPart_EDIT
+ | PlSqlElsifParts PlSqlElsifPart_EDIT
+ | PlSqlElsifParts_EDIT PlSqlElsifPart
+ ;
+
+PlSqlElsifPart_EDIT
+ : 'ELSIF' ValueExpression 'THEN' PlSqlStatements_EDIT
+ | 'ELSIF' ValueExpression_EDIT 'THEN' PlSqlStatements
+ | 'ELSIF' 'CURSOR' 'THEN' PlSqlStatements
+   {
+     parser.valueExpressionSuggest();
+   }
+ | 'ELSIF' ValueExpression 'CURSOR' 'THEN' PlSqlStatements
+   {
+     parser.suggestKeywords(['THEN']);
+   }
+ ;
+
+PlSqlElsePart_EDIT
+ : 'ELSE' PlSqlStatements_EDIT
+ ;
+
+OptionalPlSqlExceptionHandler_EDIT
+ : 'EXCEPTION' PlSqlExceptionHandlerList_EDIT
+ | 'EXCEPTION' 'CURSOR'
+   {
+     parser.suggestKeywords(['WHEN']);
+   }
+ ;
+
+PlSqlExceptionHandlerList_EDIT
+ : PlSqlExceptionHandler_EDIT
+ | PlSqlExceptionHandlerList PlSqlExceptionHandler_EDIT
+ ;
+
+PlSqlExceptionHandler_EDIT
+ : 'WHEN' PlSqlExceptionConditionList 'THEN' PlSqlStatements_EDIT
+ | 'WHEN' PlSqlExceptionConditionList 'CURSOR'
+   {
+     parser.suggestKeywords(['OR', 'THEN']);
+   }
+ | 'WHEN' PlSqlExceptionConditionList_EDIT 'THEN' PlSqlStatements
+ ;
+
+PlSqlExceptionConditionList_EDIT
+ : AnyCursor
+   {
+     parser.suggestKeywords(['OTHERS']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | PlSqlExceptionConditionList 'OR' AnyCursor
+   {
+     parser.suggestKeywords(['OTHERS']);
+     parser.suggestDatabases({ appendDot: true });
+   }
  ;
 
 PlSqlCaseStatement_EDIT

@@ -76,8 +76,8 @@ AlterTableAction
  | 'ADD' TableConstraint
  | 'MODIFY' ParenthesizedColumnSpecificationList
  | 'MODIFY' ColumnSpecification
- | 'DROP' 'COLUMN' ColumnIdentifier
- | 'DROP' '(' ColumnList ')'
+ | 'DROP' 'COLUMN' ColumnIdentifier OptionalDropCascade
+ | 'DROP' '(' ColumnList ')' OptionalDropCascade
  | 'DROP' 'CONSTRAINT' RegularOrBacktickedIdentifier OptionalDropCascade
  | 'DROP' 'PRIMARY' 'KEY' OptionalDropCascade
  | 'DROP' 'UNIQUE' ParenthesizedColumnList OptionalDropCascade
@@ -122,6 +122,14 @@ AlterTableAction_EDIT
  | 'DROP' 'COLUMN' 'CURSOR'
    {
      parser.suggestColumns();
+   }
+ | 'DROP' 'COLUMN' ColumnIdentifier 'CURSOR'
+   {
+     parser.suggestKeywords(['CASCADE', 'CASCADE CONSTRAINTS']);
+   }
+ | 'DROP' '(' ColumnList ')' 'CURSOR'
+   {
+     parser.suggestKeywords(['CASCADE', 'CASCADE CONSTRAINTS']);
    }
  | 'DROP' 'CONSTRAINT' 'CURSOR'
    {

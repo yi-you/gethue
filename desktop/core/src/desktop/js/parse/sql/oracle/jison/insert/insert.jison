@@ -81,6 +81,19 @@ InsertValuesStatement_EDIT
    {
      parser.suggestKeywords(['RETURNING']);
    }
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' InsertValuesList_EDIT OptionalReturningClause
+   {
+     $4.owner = 'insert';
+     parser.addTablePrimary($4);
+   }
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' InsertValuesList 'RETURNING' ReturningClauseBody_EDIT
+   {
+     $4.owner = 'insert';
+     parser.addTablePrimary($4);
+     if (parser.yy.result.suggestColumns) {
+       parser.yy.result.suggestColumns.owner = 'insert';
+     }
+   }
  ;
 
 InsertSelectStatement
@@ -102,6 +115,14 @@ InsertSelectStatement_EDIT
      }
    }
  | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList QuerySpecification_EDIT
+ | 'INSERT' 'INTO' OptionalTable SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList QuerySpecification 'RETURNING' ReturningClauseBody_EDIT
+   {
+     $4.owner = 'insert';
+     parser.addTablePrimary($4);
+     if (parser.yy.result.suggestColumns) {
+       parser.yy.result.suggestColumns.owner = 'insert';
+     }
+   }
  ;
 
 InsertAllStatement
@@ -165,6 +186,11 @@ InsertAllIntoClause_EDIT
        parser.yy.result.suggestColumns.owner = 'insert';
      }
    }
+ | 'INTO' SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' ParenthesizedRowValuesList_EDIT
+   {
+     $2.owner = 'insert';
+     parser.addTablePrimary($2);
+   }
  ;
 
 InsertAllWhenClauseList
@@ -193,6 +219,10 @@ InsertAllWhenClause_EDIT
      parser.suggestKeywords(['THEN']);
    }
  | 'WHEN' ValueExpression 'THEN' InsertAllIntoClauseList_EDIT
+ | 'WHEN' 'CURSOR' 'THEN' InsertAllIntoClauseList
+   {
+     parser.valueExpressionSuggest();
+   }
  ;
 
 OptionalInsertAllElseClause
@@ -210,6 +240,22 @@ InsertValuesList
  | InsertValuesList ',' ParenthesizedRowValuesList
  ;
 
+InsertValuesList_EDIT
+ : ParenthesizedRowValuesList_EDIT
+ | InsertValuesList ',' ParenthesizedRowValuesList_EDIT
+ ;
+
 ParenthesizedRowValuesList
  : '(' InValueList ')'
+ ;
+
+ParenthesizedRowValuesList_EDIT
+ : '(' AnyCursor RightParenthesisOrError
+   {
+     parser.valueExpressionSuggest();
+   }
+ | '(' InValueList ',' AnyCursor RightParenthesisOrError
+   {
+     parser.valueExpressionSuggest();
+   }
  ;

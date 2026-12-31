@@ -17,6 +17,6 @@
 DataDefinition_EDIT
  : 'DROP' 'CURSOR'
    {
-     parser.suggestKeywords(['INDEX', 'PUBLIC SYNONYM', 'SEQUENCE', 'SYNONYM', 'TABLE', 'VIEW']);
+     parser.suggestKeywords(['FUNCTION', 'INDEX', 'PACKAGE', 'PROCEDURE', 'PUBLIC SYNONYM', 'SEQUENCE', 'SYNONYM', 'TABLE', 'TRIGGER', 'TYPE', 'VIEW']);
    }
  ;

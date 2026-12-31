@@ -52,7 +52,12 @@ WithQueries
 
 WithQueries_EDIT
  : WithQuery_EDIT
+ | AnyCursor
  | WithQueries ',' WithQuery_EDIT
+   {
+     parser.addCommonTableExpressions($1);
+   }
+ | WithQueries ',' AnyCursor
    {
      parser.addCommonTableExpressions($1);
    }

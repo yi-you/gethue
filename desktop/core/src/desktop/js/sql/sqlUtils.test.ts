@@ -16,7 +16,7 @@
 
 import type { Connector } from 'config/types';
 import type { SqlReferenceProvider } from './reference/types';
-import genericAutocompleteParser from 'parse/sql/generic/genericAutocompleteParser';
+import oracleAutocompleteParser from 'parse/sql/oracle/oracleAutocompleteParser';
 import sqlUtils from './sqlUtils';
 
 describe('sqlUtils.ts', () => {
@@ -116,7 +116,7 @@ describe('sqlUtils.ts', () => {
 
   describe('identifyPartials with double-quoted identifiers', () => {
     it('should identify a partial double-quoted identifier', () => {
-      expect(genericAutocompleteParser.identifyPartials('SELECT * FROM "par', '')).toEqual({
+      expect(oracleAutocompleteParser.identifyPartials('SELECT * FROM "par', '')).toEqual({
         backtickAfter: false,
         backtickBefore: true,
         left: 3,
@@ -125,20 +125,29 @@ describe('sqlUtils.ts', () => {
     });
 
     it('should include a closing double quote after the cursor', () => {
-      expect(
-        genericAutocompleteParser.identifyPartials('SELECT * FROM "par', 'sed_table"')
-      ).toEqual({
-        backtickAfter: true,
-        backtickBefore: true,
-        left: 3,
-        right: 9
-      });
+      expect(oracleAutocompleteParser.identifyPartials('SELECT * FROM "par', 'sed_table"')).toEqual(
+        {
+          backtickAfter: true,
+          backtickBefore: true,
+          left: 3,
+          right: 9
+        }
+      );
     });
 
     it('should not treat a lone double quote as a partial identifier', () => {
-      expect(genericAutocompleteParser.identifyPartials('SELECT * FROM "', '')).toEqual({
+      expect(oracleAutocompleteParser.identifyPartials('SELECT * FROM "', '')).toEqual({
         backtickAfter: false,
         backtickBefore: false,
+        left: 0,
+        right: 0
+      });
+    });
+
+    it('should append the closing quote after a space inside a quoted identifier', () => {
+      expect(oracleAutocompleteParser.identifyPartials('SELECT * FROM "My ', '')).toEqual({
+        backtickAfter: false,
+        backtickBefore: true,
         left: 0,
         right: 0
       });

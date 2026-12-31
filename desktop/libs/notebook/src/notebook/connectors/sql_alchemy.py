@@ -308,6 +308,8 @@ class SqlAlchemyApi(Api):
     if statement:
       if self.options['url'].startswith('bigquery://'):
         explanation = ''
+      elif getattr(getattr(engine, 'dialect', None), 'name', None) == 'oracle':
+        explanation = self._explain_oracle(connection, statement)
       else:
         try:
           result = connection.execute('EXPLAIN ' + statement)
@@ -322,6 +324,26 @@ class SqlAlchemyApi(Api):
       'explanation': explanation,
       'statement': statement
     }
+
+  def _explain_oracle(self, connection, statement):
+    # Oracle has no "EXPLAIN <statement>": the plan goes to the per session plan
+    # table, then DBMS_XPLAN formats it. PL/SQL blocks cannot be explained.
+    if re.match(r'^\s*(DECLARE|BEGIN)\b', statement, re.IGNORECASE):
+      return ''
+    statement_id = 'HUE_%s' % uuid.uuid4().hex[:20].upper()
+    connection.execute(
+        'EXPLAIN PLAN SET STATEMENT_ID = \'%s\' FOR %s' % (statement_id, statement.strip().rstrip(';'))
+    )
+    try:
+      result = connection.execute(
+          'SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, \'%s\', \'TYPICAL\'))' % statement_id
+      )
+      return '\n'.join(str(row[0]) for row in result if row and row[0] is not None)
+    finally:
+      try:
+        connection.execute('DELETE FROM PLAN_TABLE WHERE STATEMENT_ID = \'%s\'' % statement_id)
+      except Exception:
+        LOG.debug('Could not clean up the explain plan %s' % statement_id)
 
   @query_error_handler
   def check_status(self, notebook, snippet):

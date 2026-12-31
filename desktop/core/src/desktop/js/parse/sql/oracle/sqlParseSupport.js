@@ -89,7 +89,7 @@ const initSqlParser = function (parser) {
     if (identifier === 'CREATE') {
       if (/CREATE\s+(OR\s+REPLACE\s+)?(GLOBAL\s+TEMPORARY\s+)?TABLE/i.test(text)) {
         loc.identifier = 'CREATE TABLE';
-      } else if (/CREATE\s+(OR\s+REPLACE\s+)?(FORCE|NOFORCE\s+)?VIEW/i.test(text)) {
+      } else if (/CREATE\s+(OR\s+REPLACE\s+)?(FORCE\s+|NOFORCE\s+)?VIEW/i.test(text)) {
         loc.identifier = 'CREATE VIEW';
       } else if (/CREATE\s+(UNIQUE\s+|BITMAP\s+)?INDEX/i.test(text)) {
         loc.identifier = 'CREATE INDEX';
@@ -101,10 +101,14 @@ const initSqlParser = function (parser) {
         loc.identifier = 'CREATE FUNCTION';
       } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?PROCEDURE/i.test(text)) {
         loc.identifier = 'CREATE PROCEDURE';
+      } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?PACKAGE\s+BODY/i.test(text)) {
+        loc.identifier = 'CREATE PACKAGE BODY';
       } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?PACKAGE/i.test(text)) {
         loc.identifier = 'CREATE PACKAGE';
       } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?TRIGGER/i.test(text)) {
         loc.identifier = 'CREATE TRIGGER';
+      } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?TYPE\s+BODY/i.test(text)) {
+        loc.identifier = 'CREATE TYPE BODY';
       } else if (/CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+|NONEDITIONABLE\s+)?TYPE\b/i.test(text)) {
         loc.identifier = 'CREATE TYPE';
       }
@@ -117,6 +121,10 @@ const initSqlParser = function (parser) {
         loc.identifier = 'DROP INDEX';
       } else if (/DROP\s+VIEW/i.test(text)) {
         loc.identifier = 'DROP VIEW';
+      } else if (/DROP\s+PACKAGE/i.test(text)) {
+        loc.identifier = 'DROP PACKAGE';
+      } else if (/DROP\s+(PROCEDURE|FUNCTION|TRIGGER|TYPE)/i.test(text)) {
+        loc.identifier = 'DROP ' + text.match(/DROP\s+(PROCEDURE|FUNCTION|TRIGGER|TYPE)/i)[1].toUpperCase();
       } else if (/DROP\s+TABLE/i.test(text)) {
         loc.identifier = 'DROP TABLE';
       }
@@ -137,6 +145,18 @@ const initSqlParser = function (parser) {
     }
   };
 
+  // The table created by the current CREATE TABLE statement, used to suggest its
+  // columns in clauses that follow the column definitions (e.g. PARTITION BY).
+  parser.getNewTableIdentifierChain = function () {
+    for (let i = parser.yy.definitions.length - 1; i >= 0; i--) {
+      const definition = parser.yy.definitions[i];
+      if (definition && definition.type === 'table' && definition.identifierChain) {
+        return definition.identifierChain;
+      }
+    }
+    return [];
+  };
+
   // Oracle uses double quotes for quoted identifiers. Treat an unclosed double
   // quote like a backtick so partial identifiers with spaces are handled too.
   const originalIdentifyPartials = parser.identifyPartials;
@@ -148,9 +168,11 @@ const initSqlParser = function (parser) {
 
     const beforeMatch = beforeCursor.match(/[0-9a-zA-Z_]*$/);
     const beforePartial = beforeMatch ? beforeMatch[0] : '';
-    if (beforePartial.length > 0) {
-      result.backtickBefore = true;
-    }
+    // A lone opening quote at the cursor is not a partial identifier, but a
+    // partial followed by a space, e.g. SELECT * FROM "My |, still needs the
+    // closing quote appended to the completion.
+    result.backtickBefore = beforePartial.length > 0 || !/"$/.test(beforeCursor);
+    result.left = beforePartial.length;
 
     const afterMatch = afterCursor.match(/^[0-9a-zA-Z_]*/);
     const afterPartial = afterMatch ? afterMatch[0] : '';
@@ -1159,8 +1181,10 @@ const initSqlParser = function (parser) {
   parser.suggestDdlAndDmlKeywords = function (extraKeywords) {
     let keywords = [
       'ALTER',
+      'BEGIN',
       'COMMENT',
       'CREATE',
+      'DECLARE',
       'DELETE',
       'DROP',
       'EXPLAIN',

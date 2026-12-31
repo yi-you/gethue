@@ -58,6 +58,16 @@ CommentOn_EDIT
    {
      parser.suggestColumns();
    }
+ | 'COMMENT' 'ON' 'COLUMN' ColumnReference_EDIT
+   {
+     // The table is not a FROM clause primary, so skip linking the columns to it.
+     const suggestColumns = parser.yy.result.suggestColumns;
+     if (suggestColumns && suggestColumns.identifierChain) {
+       suggestColumns.tables = [{ identifierChain: suggestColumns.identifierChain }];
+       delete suggestColumns.identifierChain;
+       suggestColumns.linked = true;
+     }
+   }
  | 'COMMENT' 'ON' 'COLUMN' ColumnReference 'CURSOR'
    {
      parser.suggestKeywords(['IS']);

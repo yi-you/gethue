@@ -59,13 +59,33 @@ OptionalDropCascade
  | 'CASCADE' 'CONSTRAINTS'
  ;
 
+OptionalDropCascade_EDIT
+ : 'CASCADE' 'CURSOR'
+   {
+     parser.suggestKeywords(['CONSTRAINTS']);
+   }
+ ;
+
 OptionalReturningClause
  :
  | ReturningClause
  ;
 
 ReturningClause
- : 'RETURNING' ReturningExpressionList OptionalIntoClause
+ : 'RETURNING' ReturningClauseBody
+ ;
+
+ReturningClauseBody
+ : ReturningExpressionList OptionalIntoClause
+ ;
+
+ReturningClauseBody_EDIT
+ : 'CURSOR' OptionalIntoClause
+   {
+     parser.valueExpressionSuggest();
+     parser.yy.result.suggestColumns.source = 'select';
+   }
+ | ReturningExpressionList_EDIT OptionalIntoClause
  ;
 
 OptionalIntoClause
@@ -77,6 +97,15 @@ OptionalIntoClause
 ReturningExpressionList
  : ValueExpression
  | ReturningExpressionList ',' ValueExpression
+ ;
+
+ReturningExpressionList_EDIT
+ : ValueExpression_EDIT
+ | ReturningExpressionList ',' ValueExpression_EDIT
+ | ReturningExpressionList ',' AnyCursor
+   {
+     parser.valueExpressionSuggest();
+   }
  ;
 
 ReturningTargetList
@@ -114,9 +143,7 @@ PivotInValueList
 
 PivotClause
  : 'PIVOT' '(' PivotAggregationList 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
- | 'UNPIVOT' '(' PivotAggregationList 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
- | 'UNPIVOT' 'INCLUDE' 'NULLS' '(' PivotAggregationList 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
- | 'UNPIVOT' 'EXCLUDE' 'NULLS' '(' PivotAggregationList 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
+ | 'UNPIVOT' OptionalUnpivotNulls '(' PivotAggregationList 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
  ;
 
 PivotAggregationList
@@ -132,6 +159,51 @@ PivotForColumn
 ColumnReferenceList
  : ColumnReference
  | ColumnReferenceList ',' ColumnReference
+ ;
+
+OptionalUnpivotNulls
+ :
+ | 'INCLUDE' 'NULLS'
+ | 'EXCLUDE' 'NULLS'
+ ;
+
+PivotAggregationList_EDIT
+ : AnyCursor OptionalPivotAlias
+   {
+     parser.suggestColumns();
+   }
+ | PivotAggregationList ',' AnyCursor
+   {
+     parser.suggestColumns();
+   }
+ ;
+
+PivotForColumn_EDIT
+ : AnyCursor
+   {
+     parser.suggestColumns();
+   }
+ | ColumnReference_EDIT
+ ;
+
+PivotClause_EDIT
+ : 'PIVOT' '(' PivotAggregationList_EDIT OptionalPivotAlias 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
+ | 'PIVOT' '(' PivotAggregationList 'CURSOR' RightParenthesisOrError
+   {
+     parser.suggestKeywords(['FOR']);
+   }
+ | 'PIVOT' '(' PivotAggregationList 'FOR' PivotForColumn_EDIT 'IN' '(' PivotInValueList ')' ')'
+ | 'UNPIVOT' OptionalUnpivotNulls '(' PivotAggregationList_EDIT OptionalPivotAlias 'FOR' PivotForColumn 'IN' '(' PivotInValueList ')' ')'
+ | 'UNPIVOT' OptionalUnpivotNulls '(' PivotAggregationList 'CURSOR' RightParenthesisOrError
+   {
+     parser.suggestKeywords(['FOR']);
+   }
+ | 'UNPIVOT' OptionalUnpivotNulls '(' PivotAggregationList 'FOR' PivotForColumn_EDIT 'IN' '(' PivotInValueList ')' ')'
+ ;
+
+OptionalPivotClause_EDIT
+ :
+ | PivotClause_EDIT
  ;
 
 // Additional tokens which can appear at the start of an invalid statement.

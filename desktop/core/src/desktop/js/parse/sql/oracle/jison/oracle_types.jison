@@ -32,9 +32,11 @@ OptionalLongRaw
 
 IntervalType
  : 'REGULAR_IDENTIFIER' OptionalTypePrecision OptionalIntervalTo
+ | IntervalField OptionalTypePrecision OptionalIntervalTo
  ;
 
 OptionalIntervalTo
  :
  | 'TO' 'REGULAR_IDENTIFIER' OptionalTypePrecision
+ | 'TO' IntervalField OptionalTypePrecision
  ;

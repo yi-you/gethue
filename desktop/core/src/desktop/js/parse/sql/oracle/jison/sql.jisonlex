@@ -50,6 +50,7 @@
 'BY'                                       { return 'BY'; }
 'BYTE'                                     { return 'BYTE'; }
 'CACHE'                                    { return 'CACHE'; }
+'COMPILE'                                  { return 'COMPILE'; }
 'CASCADE'                                  { return 'CASCADE'; }
 'CASE'                                     { return 'CASE'; }
 'CHAR'                                     { return 'CHAR'; }
@@ -73,6 +74,7 @@
 'DECIMAL'                                  { return 'DECIMAL'; }
 'DEFAULT'                                  { return 'DEFAULT'; }
 'DELETE'                                   { parser.determineCase(yytext); parser.addStatementTypeLocation('DELETE', yylloc); return 'DELETE'; }
+'DEBUG'                                    { return 'DEBUG'; }
 'DENSE_RANK'                               { return 'DENSE_RANK'; }
 'DESC'                                     { return 'DESC'; }
 'DISABLE'                                  { return 'DISABLE'; }
@@ -138,6 +140,10 @@
 'MINUS'                                    { return 'MINUS'; }
 'MINVALUE'                                 { return 'MINVALUE'; }
 'MODIFY'                                   { return 'MODIFY'; }
+'MONITORING'                               { return 'MONITORING'; }
+'NOMINVALUE'                               { return 'NOMINVALUE'; }
+'NOMONITORING'                             { return 'NOMONITORING'; }
+'OBJECT'                                   { return 'OBJECT'; }
 'MOVEMENT'                                 { return 'MOVEMENT'; }
 'NCHAR'                                    { return 'NCHAR'; }
 'NCLOB'                                    { return 'NCLOB'; }
@@ -160,6 +166,7 @@
 'OFFSET'                                   { return 'OFFSET'; }
 'ON'                                       { return 'ON'; }
 'ONLY'                                     { return 'ONLY'; }
+'ONLINE'                                   { return 'ONLINE'; }
 'OPTION'                                   { return 'OPTION'; }
 'OR'                                       { return 'OR'; }
 'ORDER'                                    { return 'ORDER'; }
@@ -182,6 +189,7 @@
 'PURGE'                                    { return 'PURGE'; }
 'RANGE'                                    { return 'RANGE'; }
 'RAW'                                      { return 'RAW'; }
+'REBUILD'                                  { return 'REBUILD'; }
 'READ'                                     { return 'READ'; }
 'REFERENCES'                               { return 'REFERENCES'; }
 'REGEXP'                                   { return 'REGEXP'; }
@@ -231,9 +239,11 @@
 'UNION'                                    { return 'UNION'; }
 'UNIQUE'                                   { return 'UNIQUE'; }
 'UNPIVOT'                                  { return 'UNPIVOT'; }
+'UNUSABLE'                                 { return 'UNUSABLE'; }
 'UNUSED'                                   { return 'UNUSED'; }
 'UPDATE'                                   { parser.determineCase(yytext); parser.addStatementTypeLocation('UPDATE', yylloc); return 'UPDATE'; }
 'UROWID'                                   { return 'UROWID'; }
+'USAGE'                                    { return 'USAGE'; }
 'USE'                                      { parser.determineCase(yytext); return 'USE'; }
 'USING'                                    { return 'USING'; }
 'VALUES'                                   { return 'VALUES'; }
@@ -247,6 +257,20 @@
 'WITHIN'                                   { return 'WITHIN'; }
 'XMLTYPE'                                  { return 'XMLTYPE'; }
 'ZONE'                                     { return 'ZONE'; }
+
+// Analytic / aggregate function clauses and interval fields
+'IGNORE'                                   { return 'IGNORE'; }
+'RESPECT'                                  { return 'RESPECT'; }
+'OVERFLOW'                                  { return 'OVERFLOW'; }
+'GROUPING'                                  { return 'GROUPING'; }
+'SETS'                                      { return 'SETS'; }
+'ESCAPE'                                    { return 'ESCAPE'; }
+'YEAR'                                      { return 'YEAR'; }
+'MONTH'                                     { return 'MONTH'; }
+'DAY'                                       { return 'DAY'; }
+'HOUR'                                      { return 'HOUR'; }
+'MINUTE'                                    { return 'MINUTE'; }
+'SECOND'                                    { return 'SECOND'; }
 
 // PL/SQL keywords
 'AUTONOMOUS_TRANSACTION'                   { return 'AUTONOMOUS_TRANSACTION'; }
@@ -300,6 +324,7 @@
 // --- UDFs ---
 AVG\s*\(                                   { yy.lexer.unput('('); yytext = 'avg'; parser.addFunctionLocation(yylloc, yytext); return 'AVG'; }
 CAST\s*\(                                  { yy.lexer.unput('('); yytext = 'cast'; parser.addFunctionLocation(yylloc, yytext); return 'CAST'; }
+EXTRACT\s*\(                               { yy.lexer.unput('('); yytext = 'extract'; parser.addFunctionLocation(yylloc, yytext); return 'EXTRACT'; }
 COUNT\s*\(                                 { yy.lexer.unput('('); yytext = 'count'; parser.addFunctionLocation(yylloc, yytext); return 'COUNT'; }
 MAX\s*\(                                   { yy.lexer.unput('('); yytext = 'max'; parser.addFunctionLocation(yylloc, yytext); return 'MAX'; }
 MIN\s*\(                                   { yy.lexer.unput('('); yytext = 'min'; parser.addFunctionLocation(yylloc, yytext); return 'MIN'; }
@@ -319,11 +344,15 @@ LAST_VALUE\s*\(                            { yy.lexer.unput('('); yytext = 'last
 LEAD\s*\(                                  { yy.lexer.unput('('); yytext = 'lead'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
 RANK\s*\(                                  { yy.lexer.unput('('); yytext = 'rank'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
 ROW_NUMBER\s*\(                            { yy.lexer.unput('('); yytext = 'row_number'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
+PERCENT_RANK\s*\(                          { yy.lexer.unput('('); yytext = 'percent_rank'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
+NTILE\s*\(                                 { yy.lexer.unput('('); yytext = 'ntile'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
+LISTAGG\s*\(                               { yy.lexer.unput('('); yytext = 'listagg'; parser.addFunctionLocation(yylloc, yytext); return 'ANALYTIC'; }
 
+[0-9]+[fFdD]                               { return 'UNSIGNED_INTEGER'; }
+[0-9]+E[+-]?[0-9]+                         { const exponent = yytext.toUpperCase().indexOf('E'); yy.lexer.unput(yytext.substring(exponent + 1)); yytext = yytext.substring(0, exponent + 1); return 'UNSIGNED_INTEGER_E'; }
 [0-9]+                                     { return 'UNSIGNED_INTEGER'; }
-[0-9]+(?:[YSL]|BD)?                        { return 'UNSIGNED_INTEGER'; }
 [0-9]+E                                    { return 'UNSIGNED_INTEGER_E'; }
-[A-Za-z0-9_]+                              { return 'REGULAR_IDENTIFIER'; }
+[A-Za-z_][A-Za-z0-9_$#]*                   { return 'REGULAR_IDENTIFIER'; }
 
 <hdfs>'\u2020'                             { parser.yy.cursorFound = true; return 'CURSOR'; }
 <hdfs>'\u2021'                             { parser.yy.cursorFound = true; return 'PARTIAL_CURSOR'; }
@@ -332,7 +361,10 @@ ROW_NUMBER\s*\(                            { yy.lexer.unput('('); yytext = 'row_
 <hdfs>['"]                                 { this.popState(); return 'HDFS_END_QUOTE'; }
 <hdfs><<EOF>>                              { return 'EOF'; }
 
-'&&'                                       { return 'AND'; }
+// SQL*Plus substitution variables: &name, &1, &&name and &name. (terminated by a dot)
+'&&'[A-Za-z_][A-Za-z0-9_]*                  { return 'VARIABLE_REFERENCE'; }
+'&'[A-Za-z_][A-Za-z0-9_]*\.?                { return 'VARIABLE_REFERENCE'; }
+'&'[0-9]+                                   { return 'VARIABLE_REFERENCE'; }
 '||'                                       { return 'ARITHMETIC_OPERATOR'; }
 '**'                                       { return 'ARITHMETIC_OPERATOR'; }
 
@@ -357,8 +389,6 @@ ROW_NUMBER\s*\(                            { yy.lexer.unput('('); yytext = 'row_
 '..'                                       { return '..'; }
 ':'[A-Za-z0-9_]+                           { return 'BIND_VARIABLE'; }
 ':'                                        { return ':'; }
-
-'&'[A-Za-z_][A-Za-z0-9_]*                  { return 'VARIABLE_REFERENCE'; }
 
 '-'                                        { return '-'; }
 '*'                                        { return '*'; }

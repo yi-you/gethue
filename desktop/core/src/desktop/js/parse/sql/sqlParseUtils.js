@@ -568,42 +568,16 @@ export const initSharedAutocomplete = parser => {
 
   const PARTIAL_BEFORE_REGEX = /[0-9a-zA-Z_`]*$/;
   const PARTIAL_AFTER_REGEX = /^[0-9a-zA-Z_`]*(?:\((?:[^)]*\))?)?/;
-  const PARTIAL_BEFORE_IDENTIFIER_REGEX = /[0-9a-zA-Z_]*$/;
-  const PARTIAL_AFTER_IDENTIFIER_REGEX = /^[0-9a-zA-Z_]*/;
 
   parser.identifyPartials = function (beforeCursor, afterCursor) {
     const beforeMatch = beforeCursor.match(PARTIAL_BEFORE_REGEX);
     const afterMatch = afterCursor.match(PARTIAL_AFTER_REGEX);
-    const result = {
+    return {
       left: beforeMatch ? beforeMatch[0].length : 0,
       right: afterMatch ? afterMatch[0].length : 0,
       backtickBefore: beforeMatch && beforeMatch[0].indexOf('`') !== -1,
       backtickAfter: afterMatch && afterMatch[0].indexOf('`') !== -1
     };
-
-    // Double-quoted identifiers, e.g. SELECT * FROM "par. The partial lengths
-    // only cover the identifier characters so that the SQL lexer recognizes
-    // the surrounding quotes, like it does for backticks. A lone quote at the
-    // cursor is not considered a partial identifier.
-    if (!result.backtickBefore) {
-      const beforeIdentifierMatch = beforeCursor.match(PARTIAL_BEFORE_IDENTIFIER_REGEX);
-      const beforeIdentifierLength = beforeIdentifierMatch ? beforeIdentifierMatch[0].length : 0;
-      if (
-        beforeIdentifierLength > 0 &&
-        beforeCursor[beforeCursor.length - beforeIdentifierLength - 1] === '"'
-      ) {
-        result.backtickBefore = true;
-      }
-    }
-    if (!result.backtickAfter) {
-      const afterIdentifierMatch = afterCursor.match(PARTIAL_AFTER_IDENTIFIER_REGEX);
-      const afterIdentifierLength = afterIdentifierMatch ? afterIdentifierMatch[0].length : 0;
-      if (afterIdentifierLength > 0 && afterCursor[afterIdentifierLength] === '"') {
-        result.backtickAfter = true;
-      }
-    }
-
-    return result;
   };
 
   parser.suggestKeywords = keywords => {

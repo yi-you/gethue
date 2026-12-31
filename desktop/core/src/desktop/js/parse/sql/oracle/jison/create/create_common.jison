@@ -17,7 +17,7 @@
 DataDefinition_EDIT
  : 'CREATE' 'CURSOR'
    {
-     parser.suggestKeywords(['INDEX', 'OR REPLACE', 'SEQUENCE', 'SYNONYM', 'TABLE', 'VIEW']);
+     parser.suggestKeywords(['FUNCTION', 'INDEX', 'OR REPLACE', 'PACKAGE', 'PROCEDURE', 'SEQUENCE', 'SYNONYM', 'TABLE', 'TRIGGER', 'TYPE', 'VIEW']);
    }
  | 'CREATE' 'GLOBAL' 'CURSOR'
    {
@@ -29,7 +29,19 @@ DataDefinition_EDIT
    }
  | 'CREATE' 'OR' 'REPLACE' 'CURSOR'
    {
-     parser.suggestKeywords(['SYNONYM', 'VIEW']);
+     parser.suggestKeywords(['FUNCTION', 'PACKAGE', 'PROCEDURE', 'SYNONYM', 'TRIGGER', 'TYPE', 'VIEW']);
+   }
+ | 'CREATE' 'UNIQUE' 'CURSOR'
+   {
+     parser.suggestKeywords(['INDEX']);
+   }
+ | 'CREATE' 'BITMAP' 'CURSOR'
+   {
+     parser.suggestKeywords(['INDEX']);
+   }
+ | 'CREATE' 'PUBLIC' 'CURSOR'
+   {
+     parser.suggestKeywords(['SYNONYM']);
    }
  ;
 

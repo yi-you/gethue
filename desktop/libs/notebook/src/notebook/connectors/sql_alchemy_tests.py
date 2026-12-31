@@ -17,6 +17,7 @@
 # limitations under the License.
 
 import logging
+import re
 from builtins import object
 from unittest.mock import MagicMock, Mock, patch
 
@@ -290,6 +291,32 @@ class TestApi(object):
           response = SqlAlchemyApi(self.user, self. interpreter).explain(notebook, snippet)
 
         assert explanation == response['explanation']
+
+  def test_explain_oracle(self):
+    oracle_engine = Mock(**{'dialect': Mock(**{'name': 'oracle'})})
+
+    with patch('notebook.connectors.sql_alchemy.SqlAlchemyApi._create_connection') as _create_connection:
+      with patch('notebook.connectors.sql_alchemy.SqlAlchemyApi._get_engine', return_value=oracle_engine):
+        with patch('notebook.connectors.sql_alchemy.SqlAlchemyApi._get_session') as _get_session:
+          connection = Mock()
+          connection.execute.side_effect = [None, [('Plan hash value: 1',), ('SELECT 1 FROM dual',)], None]
+          _create_connection.return_value = connection
+          interpreter = dict(self.interpreter, dialect='oracle')
+
+          response = SqlAlchemyApi(self.user, interpreter).explain({}, {'statement': 'SELECT 1 FROM dual;'})
+
+          assert response['explanation'] == 'Plan hash value: 1\nSELECT 1 FROM dual'
+          statements = [call[0][0] for call in connection.execute.call_args_list]
+          statement_id = re.match(r"^EXPLAIN PLAN SET STATEMENT_ID = '(HUE_[0-9A-F]{20})' FOR SELECT 1 FROM dual$", statements[0]).group(1)
+          assert statements[1] == "SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, '%s', 'TYPICAL'))" % statement_id
+          assert statements[2] == "DELETE FROM PLAN_TABLE WHERE STATEMENT_ID = '%s'" % statement_id
+
+          # PL/SQL blocks cannot be explained
+          connection.execute.reset_mock()
+          response = SqlAlchemyApi(self.user, interpreter).explain({}, {'statement': 'BEGIN NULL; END;'})
+
+          assert response['explanation'] == ''
+          assert not connection.execute.called
 
   def test_check_status(self):
     notebook = Mock()

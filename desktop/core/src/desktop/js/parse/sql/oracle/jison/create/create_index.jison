@@ -75,10 +75,6 @@ IndexDefinition_EDIT
      }
      parser.suggestDatabases({ appendDot: true });
    }
- | 'CREATE' 'INDEX' OptionalIfNotExists_EDIT
- | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists_EDIT
- | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists_EDIT
- | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier_EDIT
  | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'CURSOR'
    {
      parser.suggestKeywords(['ON']);
@@ -88,16 +84,79 @@ IndexDefinition_EDIT
      parser.suggestTables();
      parser.suggestDatabases({ appendDot: true });
    }
- | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier_EDIT
- | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier 'CURSOR'
+ | 'CREATE' 'INDEX' OptionalIfNotExists_EDIT
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier_EDIT
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier_EDIT
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'CURSOR'
+   {
+     parser.suggestKeywords(['ON']);
+   }
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'CURSOR'
+   {
+     parser.suggestKeywords(['ON']);
+   }
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' 'CURSOR'
+   {
+     parser.suggestTables();
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' 'CURSOR'
+   {
+     parser.suggestTables();
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier_EDIT
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier_EDIT
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier 'CURSOR'
    {
      parser.suggestKeywords(['(']);
    }
- | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' 'CURSOR'
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier 'CURSOR'
    {
-     parser.suggestColumns();
+     parser.suggestKeywords(['(']);
+   }
+ | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: $6.identifierChain }] });
+     parser.yy.result.suggestColumns.linked = true;
+   }
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: $7.identifierChain }] });
+     parser.yy.result.suggestColumns.linked = true;
+   }
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns({ tables: [{ identifierChain: $7.identifierChain }] });
+     parser.yy.result.suggestColumns.linked = true;
    }
  | 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList_EDIT RightParenthesisOrError
+   {
+     if (($8 && $8.anyCursor) || (parser.yy.result.suggestColumns && !parser.yy.result.suggestColumns.tables)) {
+       parser.suggestColumns({ tables: [{ identifierChain: $6.identifierChain }] });
+     }
+     if (parser.yy.result.suggestColumns) {
+       parser.yy.result.suggestColumns.linked = true;
+     }
+   }
+ | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList_EDIT RightParenthesisOrError
+   {
+     if (($9 && $9.anyCursor) || (parser.yy.result.suggestColumns && !parser.yy.result.suggestColumns.tables)) {
+       parser.suggestColumns({ tables: [{ identifierChain: $7.identifierChain }] });
+     }
+     if (parser.yy.result.suggestColumns) {
+       parser.yy.result.suggestColumns.linked = true;
+     }
+   }
+ | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList_EDIT RightParenthesisOrError
+   {
+     if (($9 && $9.anyCursor) || (parser.yy.result.suggestColumns && !parser.yy.result.suggestColumns.tables)) {
+       parser.suggestColumns({ tables: [{ identifierChain: $7.identifierChain }] });
+     }
+     if (parser.yy.result.suggestColumns) {
+       parser.yy.result.suggestColumns.linked = true;
+     }
+   }
  ;
 
 IndexColumnList_EDIT
@@ -105,6 +164,7 @@ IndexColumnList_EDIT
  | IndexColumn_EDIT ',' IndexColumnList
  | IndexColumnList ',' IndexColumn_EDIT
  | IndexColumnList ',' IndexColumn_EDIT ',' IndexColumnList
+ | IndexColumnList ',' AnyCursor OptionalAscOrDesc    -> { anyCursor: true }
  ;
 
 IndexColumn_EDIT

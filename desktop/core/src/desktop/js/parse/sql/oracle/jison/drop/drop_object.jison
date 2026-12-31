@@ -26,6 +26,11 @@ DropObjectStatement
  : 'DROP' 'INDEX' OptionalIfExists SchemaQualifiedIdentifier OptionalDropCascade
  | 'DROP' 'SEQUENCE' OptionalIfExists SchemaQualifiedIdentifier
  | 'DROP' OptionalPublic 'SYNONYM' OptionalIfExists SchemaQualifiedTableIdentifier
+ | 'DROP' 'PROCEDURE' PlSqlQualifiedName
+ | 'DROP' 'FUNCTION' PlSqlQualifiedName
+ | 'DROP' 'PACKAGE' OptionalPlSqlPackageBody PlSqlQualifiedName
+ | 'DROP' 'TRIGGER' PlSqlQualifiedName
+ | 'DROP' 'TYPE' OptionalPlSqlPackageBody PlSqlQualifiedName
  ;
 
 DropObjectStatement_EDIT
@@ -61,4 +66,48 @@ DropObjectStatement_EDIT
      parser.suggestDatabases({ appendDot: true });
    }
  | 'DROP' OptionalPublic 'SYNONYM' OptionalIfExists SchemaQualifiedTableIdentifier_EDIT
+ | 'DROP' 'PROCEDURE' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'FUNCTION' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'TRIGGER' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'PACKAGE' 'CURSOR'
+   {
+     parser.suggestKeywords(['BODY']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'PACKAGE' 'BODY' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'PACKAGE' OptionalPlSqlPackageBody 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'PACKAGE' OptionalPlSqlPackageBody SchemaQualifiedIdentifier_EDIT
+ | 'DROP' 'TYPE' 'CURSOR'
+   {
+     parser.suggestKeywords(['BODY']);
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'TYPE' 'BODY' 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'TYPE' OptionalPlSqlPackageBody 'CURSOR'
+   {
+     parser.suggestDatabases({ appendDot: true });
+   }
+ | 'DROP' 'TYPE' OptionalPlSqlPackageBody SchemaQualifiedIdentifier_EDIT
+ | 'DROP' 'TRIGGER' 'CURSOR'
+ | 'DROP' 'PROCEDURE' SchemaQualifiedIdentifier_EDIT
+ | 'DROP' 'FUNCTION' SchemaQualifiedIdentifier_EDIT
+ | 'DROP' 'TRIGGER' SchemaQualifiedIdentifier_EDIT
  ;

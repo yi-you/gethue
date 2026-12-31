@@ -60,6 +60,14 @@ ValueExpression
    {
      $$ = $1;
    }
+ | ValueExpression 'ON' 'OVERFLOW' 'TRUNCATE'
+   {
+     $$ = $1;
+   }
+ | ValueExpression NullTreatment
+   {
+     $$ = $1;
+   }
  | ValueExpression 'WITHIN' 'GROUP' '(' OrderByClause ')'
    {
      $$ = $1;
@@ -72,6 +80,32 @@ ValueExpression
    {
      $$ = { types: [ 'BOOLEAN' ] };
    }
+ | 'INTERVAL' SingleQuotedValue IntervalField
+   {
+     $$ = { types: [ 'T' ] };
+   }
+ | 'INTERVAL' SingleQuotedValue IntervalField 'TO' IntervalField
+   {
+     $$ = { types: [ 'T' ] };
+   }
+ | 'EXTRACT' '(' IntervalField 'FROM' ValueExpression ')'
+   {
+     $$ = { types: [ 'NUMBER' ] };
+   }
+ ;
+
+NullTreatment
+ : 'IGNORE' 'NULLS'
+ | 'RESPECT' 'NULLS'
+ ;
+
+IntervalField
+ : 'YEAR'
+ | 'MONTH'
+ | 'DAY'
+ | 'HOUR'
+ | 'MINUTE'
+ | 'SECOND'
  ;
 
 ValueExpression_EDIT
@@ -99,6 +133,17 @@ ValueExpression_EDIT
      parser.suggestKeywords([ 'FIRST', 'LAST' ]);
      $$ = { types: [ 'T' ] };
    }
+ | ValueExpression 'KEEP' '(' DenseRankClause 'CURSOR' RightParenthesisOrError
+   {
+     parser.suggestKeywords([ 'ORDER BY' ]);
+     $$ = { types: [ 'T' ] };
+   }
+ | ValueExpression 'KEEP' '(' DenseRankClause OrderByClause_EDIT RightParenthesisOrError
+   {
+     delete parser.yy.result.suggestKeywords;
+     delete parser.yy.result.suggestAnalyticFunctions;
+     $$ = { types: [ 'T' ] };
+   }
  | ValueExpression 'WITHIN' 'GROUP' '(' 'CURSOR' RightParenthesisOrError
    {
      parser.suggestKeywords([ 'ORDER BY' ]);
@@ -107,6 +152,29 @@ ValueExpression_EDIT
  | ValueExpression 'WITHIN' 'GROUP' '(' OrderByClause_EDIT RightParenthesisOrError
    {
      $$ = { types: [ 'T' ] };
+   }
+ | ValueExpression NullTreatment 'CURSOR'
+   {
+     $$ = { types: [ 'T' ] };
+   }
+ | ValueExpression 'ON' 'CURSOR'
+   {
+     parser.suggestKeywords(['OVERFLOW TRUNCATE']);
+     $$ = { types: [ 'T' ] };
+   }
+ | ValueExpression 'ON' 'OVERFLOW' 'CURSOR'
+   {
+     parser.suggestKeywords(['TRUNCATE']);
+     $$ = { types: [ 'T' ] };
+   }
+ | 'EXTRACT' '(' IntervalField 'FROM' ValueExpression_EDIT RightParenthesisOrError
+   {
+     $$ = { types: [ 'NUMBER' ] };
+   }
+ | 'EXTRACT' '(' IntervalField 'FROM' 'CURSOR' RightParenthesisOrError
+   {
+     parser.valueExpressionSuggest();
+     $$ = { types: [ 'NUMBER' ] };
    }
  | ValueExpression AnyAllQuantifier 'CURSOR'
    {
@@ -130,4 +198,99 @@ AnyAllQuantifier
  | '<' 'ALL'
  | '>' 'ANY'
  | '>' 'ALL'
+ ;
+
+// Analytic functions with a null treatment between the arguments and the OVER clause,
+// as well as aggregates that take their ORDER BY in a WITHIN GROUP clause (e.g. LISTAGG).
+UserDefinedFunction
+ : AnalyticFunction
+ | AnalyticFunction NullTreatment OverClause
+   {
+     $$ = $1;
+   }
+ | AnalyticFunction 'WITHIN' 'GROUP' '(' OrderByClause ')'
+   {
+     $$ = $1;
+   }
+ ;
+
+UserDefinedFunction_EDIT
+ : AnalyticFunction NullTreatment 'CURSOR'
+   {
+     parser.suggestKeywords(['OVER']);
+     $$ = $1;
+   }
+ | AnalyticFunction 'WITHIN' 'CURSOR'
+   {
+     parser.suggestKeywords(['GROUP']);
+     $$ = $1;
+   }
+ | AnalyticFunction 'WITHIN' 'GROUP' '(' 'CURSOR' RightParenthesisOrError
+   {
+     parser.suggestKeywords(['ORDER BY']);
+     $$ = $1;
+   }
+ | AnalyticFunction 'WITHIN' 'GROUP' '(' OrderByClause_EDIT RightParenthesisOrError
+   {
+     $$ = $1;
+   }
+ ;
+
+// Aggregate / analytic functions taking DISTINCT, e.g. LISTAGG(DISTINCT x, ',')
+AnalyticFunction
+ : 'ANALYTIC' '(' 'DISTINCT' UdfArgumentList ')'
+   {
+     parser.addFunctionArgumentLocations($1, $4.expressions);
+     $$ = {
+       function: $1,
+       expression: $4.expressions[$4.expressions.length - 1].expression,
+       types: ['UDFREF']
+     }
+   }
+ ;
+
+AnalyticFunction_EDIT
+ : 'ANALYTIC' '(' 'DISTINCT' UdfArgumentList_EDIT RightParenthesisOrError
+   {
+     parser.addFunctionArgumentLocations($1, $4.expressions);
+     parser.applyArgumentTypesToSuggestions($1, $4.activePosition);
+     $$ = { function: $1, types: ['UDFREF'] };
+   }
+ ;
+
+// GROUP BY GROUPING SETS ((a), (b), ())
+GroupByColumnList
+ : 'GROUPING' 'SETS' '(' ColumnGroupingSets ')'
+   {
+     $$ = { types: [ 'T' ] };
+   }
+ ;
+
+GroupByColumnList_EDIT
+ : 'GROUPING' 'CURSOR'
+   {
+     parser.suggestKeywords(['SETS']);
+   }
+ | 'GROUPING' 'SETS' 'CURSOR'
+   {
+     parser.suggestKeywords(['(']);
+   }
+ | 'GROUPING' 'SETS' '(' ColumnGroupingSets_EDIT RightParenthesisOrError
+   {
+     $$ = { types: [ 'T' ] };
+   }
+ ;
+
+// LIKE ... ESCAPE
+LikeRightPart
+ : 'LIKE' ValueExpression 'ESCAPE' ValueExpression
+   {
+     $$ = { suggestKeywords: ['NOT'] }
+     parser.extractExpressionText($$, $1, $2, $3, $4);
+   }
+ ;
+
+LikeRightPart_EDIT
+ : 'LIKE' ValueExpression 'ESCAPE' ValueExpression_EDIT
+ | 'LIKE' ValueExpression 'ESCAPE' PartialBacktickedOrCursor
  ;

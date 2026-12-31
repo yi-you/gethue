@@ -31,6 +31,7 @@ UpdateStatement_EDIT
  | 'UPDATE' TargetTable 'SET' SetClauseList_EDIT OptionalFromJoinedTable OptionalWhereClause OptionalReturningClause
  | 'UPDATE' TargetTable 'SET' SetClauseList FromJoinedTable_EDIT OptionalWhereClause OptionalReturningClause
  | 'UPDATE' TargetTable 'SET' SetClauseList OptionalFromJoinedTable WhereClause_EDIT OptionalReturningClause
+ | 'UPDATE' TargetTable 'SET' SetClauseList OptionalFromJoinedTable OptionalWhereClause 'RETURNING' ReturningClauseBody_EDIT
  | 'UPDATE' TargetTable 'SET' SetClauseList OptionalFromJoinedTable OptionalWhereClause OptionalReturningClause 'CURSOR'
    {
      parser.suggestKeywords([ 'WHERE', 'RETURNING' ]);
@@ -86,6 +87,18 @@ SetClause
 
 SetClause_EDIT
  : SetTarget '=' UpdateSource_EDIT
+ | SetTarget '=' 'CURSOR'
+   {
+     // Values of the target column: no colRef linking as the target is unqualified.
+     parser.valueExpressionSuggest();
+     parser.suggestValues();
+     parser.yy.result.suggestColumns.types = [ 'COLREF' ];
+   }
+ | SetTarget_EDIT '=' UpdateSource
+ | SetTarget_EDIT '=' 'CURSOR'
+   {
+     parser.valueExpressionSuggest();
+   }
  | SetTarget 'CURSOR'
    {
      parser.suggestKeywords([ '=' ]);
@@ -103,6 +116,10 @@ SetClause_EDIT
 
 SetTarget
  : ColumnReference
+ ;
+
+SetTarget_EDIT
+ : ColumnReference_EDIT
  ;
 
 UpdateSource

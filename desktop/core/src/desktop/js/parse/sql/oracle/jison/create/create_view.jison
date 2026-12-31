@@ -52,6 +52,8 @@ ViewDefinition_EDIT
  | 'CREATE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier_EDIT OptionalParenthesizedViewColumnList 'AS' QuerySpecification
  | 'CREATE' 'OR' 'REPLACE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier_EDIT OptionalParenthesizedViewColumnList 'AS' QuerySpecification
  | 'CREATE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier ParenthesizedViewColumnList_EDIT OptionalWithReadOnly
+ | 'CREATE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier ParenthesizedViewColumnList_EDIT 'AS' QuerySpecification OptionalWithReadOnly
+ | 'CREATE' 'OR' 'REPLACE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier ParenthesizedViewColumnList_EDIT 'AS' QuerySpecification OptionalWithReadOnly
  | 'CREATE' 'OR' 'REPLACE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier ParenthesizedViewColumnList_EDIT OptionalWithReadOnly
  | 'CREATE' 'VIEW' OptionalIfNotExists SchemaQualifiedIdentifier OptionalParenthesizedViewColumnList 'CURSOR'
    {
@@ -92,6 +94,14 @@ ParenthesizedViewColumnList
 
 ParenthesizedViewColumnList_EDIT
  : '(' ViewColumnList_EDIT RightParenthesisOrError
+ | '(' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns();
+   }
+ | '(' ViewColumnList ',' AnyCursor RightParenthesisOrError
+   {
+     parser.suggestColumns();
+   }
  ;
 
 ViewColumnList

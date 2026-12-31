@@ -46,6 +46,10 @@ DropTableStatement_EDIT
      }
    }
  | 'DROP' 'TABLE' OptionalIfExists_EDIT SchemaQualifiedTableIdentifier OptionalDropCascade OptionalPurge
+ | 'DROP' 'TABLE' OptionalIfExists SchemaQualifiedTableIdentifier OptionalDropCascade_EDIT OptionalPurge
+   {
+     parser.addTablePrimary($4);
+   }
  | 'DROP' 'TABLE' OptionalIfExists SchemaQualifiedTableIdentifier OptionalDropCascade OptionalPurge 'CURSOR'
    {
      parser.addTablePrimary($4);

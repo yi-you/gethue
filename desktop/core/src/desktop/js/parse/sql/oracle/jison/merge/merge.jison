@@ -86,6 +86,10 @@ MergeStatement_EDIT
    {
      parser.valueExpressionSuggest();
    }
+ | 'MERGE' 'INTO' TargetTable 'USING' TableReference 'ON' ValueExpression 'CURSOR'
+   {
+     parser.suggestKeywords(['WHEN']);
+   }
  | 'MERGE' 'INTO' TargetTable 'USING' TableReference 'ON' ValueExpression_EDIT MergeWhenClauseList
  | 'MERGE' 'INTO' TargetTable 'USING' TableReference 'ON' ValueExpression 'CURSOR' MergeWhenClauseList
    {
@@ -142,4 +146,6 @@ MergeWhenClause_EDIT
    {
      parser.valueExpressionSuggest();
    }
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' ParenthesizedColumnList_EDIT 'VALUES' '(' InValueList ')'
+ | 'WHEN' 'NOT' 'MATCHED' 'THEN' 'INSERT' OptionalParenthesizedColumnList 'VALUES' ParenthesizedRowValuesList_EDIT
  ;

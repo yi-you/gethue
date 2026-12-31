@@ -81,7 +81,24 @@ HierarchicalClause_EDIT
    {
      parser.suggestKeywords(['CONNECT BY']);
    }
- | 'CONNECT' 'CURSOR'
+ | StartWithClause 'CURSOR'
+   {
+     parser.suggestKeywords(['CONNECT BY', 'ORDER BY', 'FETCH']);
+   }
+ | ConnectByClause 'CURSOR'
+   {
+     parser.suggestKeywords(['START WITH', 'ORDER BY', 'FETCH']);
+   }
+ | StartWithClause ConnectByClause 'CURSOR'
+   {
+     parser.suggestKeywords(['ORDER BY', 'FETCH']);
+   }
+ | StartWithClause ConnectByClause_EDIT
+ | ConnectByClause_EDIT
+ ;
+
+ConnectByClause_EDIT
+ : 'CONNECT' 'CURSOR'
    {
      parser.suggestKeywords(['BY']);
    }
@@ -132,6 +149,14 @@ ForUpdateClause_EDIT
  | 'FOR' 'UPDATE' 'WAIT' 'CURSOR'
    {
      parser.suggestKeywords(['10']);
+   }
+ | 'FOR' 'UPDATE' 'SKIP' 'CURSOR'
+   {
+     parser.suggestKeywords(['LOCKED']);
+   }
+ | 'FOR' 'UPDATE' 'OF' ColumnReferenceList 'SKIP' 'CURSOR'
+   {
+     parser.suggestKeywords(['LOCKED']);
    }
  ;
 

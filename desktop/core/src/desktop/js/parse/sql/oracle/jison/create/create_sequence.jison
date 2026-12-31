@@ -70,4 +70,23 @@ SequenceDefinition_EDIT
    {
      parser.suggestKeywords(['START WITH', 'INCREMENT BY', 'MINVALUE', 'MAXVALUE', 'CYCLE', 'NOCYCLE', 'CACHE', 'NOCACHE', 'ORDER', 'NOORDER']);
    }
+ | 'CREATE' 'SEQUENCE' OptionalIfNotExists SchemaQualifiedIdentifier SequenceOptionList_EDIT
+ ;
+
+SequenceOptionList_EDIT
+ : SequenceOption_EDIT
+ | SequenceOption_EDIT SequenceOptionList
+ | SequenceOptionList SequenceOption_EDIT
+ | SequenceOptionList SequenceOption_EDIT SequenceOptionList
+ ;
+
+SequenceOption_EDIT
+ : 'START' 'CURSOR'
+   {
+     parser.suggestKeywords(['WITH']);
+   }
+ | 'INCREMENT' 'CURSOR'
+   {
+     parser.suggestKeywords(['BY']);
+   }
  ;
