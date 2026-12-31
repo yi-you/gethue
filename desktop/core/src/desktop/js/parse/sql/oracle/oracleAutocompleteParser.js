@@ -2210,7 +2210,7 @@ case 1167:
 break;
 case 1169:
 
-     parser.suggestKeywords(['WHERE']);
+     parser.suggestKeywords(['WHEN', 'WHERE', 'DELETE']);
    
 break;
 case 1170:

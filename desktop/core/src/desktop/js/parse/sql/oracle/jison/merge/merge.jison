@@ -124,7 +124,7 @@ MergeWhenClause_EDIT
  | 'WHEN' 'MATCHED' 'THEN' 'UPDATE' 'SET' SetClauseList_EDIT
  | 'WHEN' 'MATCHED' 'THEN' 'UPDATE' 'SET' SetClauseList 'CURSOR'
    {
-     parser.suggestKeywords(['WHERE']);
+     parser.suggestKeywords(['WHEN', 'WHERE', 'DELETE']);
    }
  | 'WHEN' 'NOT' 'CURSOR'
    {

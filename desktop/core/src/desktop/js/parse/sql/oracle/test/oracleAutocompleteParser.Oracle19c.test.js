@@ -1001,6 +1001,18 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
       });
     });
 
+    it('should suggest WHEN, WHERE and DELETE for "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a.x = \'\' wh"', () => {
+      assertAutoComplete({
+        beforeCursor:
+          "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET a.x = '' wh",
+        afterCursor: '',
+        containsKeywords: ['WHEN', 'WHERE', 'DELETE'],
+        expectedResult: {
+          lowerCase: false
+        }
+      });
+    });
+
     it('should suggest tables for "SELECT * FROM a, b WHERE a.id = b.id(+) AND |"', () => {
       assertAutoComplete({
         beforeCursor: 'SELECT * FROM a, b WHERE a.id = b.id(+) AND ',
