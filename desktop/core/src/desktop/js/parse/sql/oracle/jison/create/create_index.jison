@@ -24,8 +24,17 @@ DataDefinition_EDIT
 
 IndexDefinition
  : 'CREATE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList ')' OptionalIndexProperties
+   {
+     parser.addTablePrimary($6);
+   }
  | 'CREATE' 'UNIQUE' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList ')' OptionalIndexProperties
+   {
+     parser.addTablePrimary($7);
+   }
  | 'CREATE' 'BITMAP' 'INDEX' OptionalIfNotExists SchemaQualifiedIdentifier 'ON' SchemaQualifiedTableIdentifier '(' IndexColumnList ')' OptionalIndexProperties
+   {
+     parser.addTablePrimary($7);
+   }
  ;
 
 IndexColumnList

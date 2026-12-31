@@ -167,6 +167,7 @@ InsertAllIntoClauseList_EDIT
 InsertAllIntoClause
  : 'INTO' SchemaQualifiedTableIdentifier OptionalParenthesizedColumnList 'VALUES' '(' InValueList ')'
    {
+     $2.owner = 'insert';
      parser.addTablePrimary($2);
    }
  ;

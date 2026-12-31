@@ -1997,7 +1997,8 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
         expectedLocations: [
           { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 33 } },
           { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE INDEX' },
-          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 28, last_column: 29 }, identifierChain: [{ name: 't' }] }
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 28, last_column: 29 }, identifierChain: [{ name: 't' }] },
+          { type: 'column', location: { first_line: 1, last_line: 1, first_column: 31, last_column: 32 }, identifierChain: [{ name: 'a' }], qualified: false, tables: [{ identifierChain: [{ name: 't' }] }] }
         ]
       });
     });
@@ -2029,115 +2030,109 @@ describe('oracleAutocompleteParser.js Oracle 19c SQL', () => {
         ]
       });
     });
-    // prettier-ignore-end
-  });
 
-  // ---------------------------------------------------------------------------------------
-  // Known gaps: these cases currently fail against the generated parsers. They are kept
-  // here (skipped) so the gaps are traceable, see the Oracle 19c coverage audit report.
-  // ---------------------------------------------------------------------------------------
-  describe.skip('Known gaps (see report)', () => {
-    describe('Location errors', () => {
-      // The statement type refinement only gets a 20 character window (lexer.upcomingInput())
-      // so "CREATE OR REPLACE VIEW / SYNONYM / PROCEDURE ..." falls back to CREATE TABLE.
-      it('should report CREATE VIEW for "CREATE OR REPLACE VIEW v AS SELECT * FROM t;"', () => {
-        assertLocations({
-          beforeCursor: 'CREATE OR REPLACE VIEW v AS SELECT * FROM t;',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 46 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE VIEW' }
-          ]
-        });
-      });
-
-      it('should report CREATE SYNONYM for "CREATE OR REPLACE SYNONYM syn FOR t;" and "CREATE PUBLIC SYNONYM syn FOR t;"', () => {
-        assertLocations({
-          beforeCursor: 'CREATE OR REPLACE SYNONYM syn FOR t;',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 38 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE SYNONYM' }
-          ]
-        });
-        assertLocations({
-          beforeCursor: 'CREATE PUBLIC SYNONYM syn FOR t;',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 34 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE SYNONYM' }
-          ]
-        });
-      });
-
-      // The SELECT privilege keyword is reported as a SELECT statement type.
-      it('should not report a SELECT statement type for "GRANT SELECT ON t TO u;"', () => {
-        assertLocations({
-          beforeCursor: 'GRANT SELECT ON t TO u;',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 23 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 6 }, identifier: 'GRANT' },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 17, last_column: 18 }, identifierChain: [{ name: 't' }] }
-          ]
-        });
-      });
-
-      // Index columns are not linked to the table.
-      it('should report column locations for "CREATE INDEX idx ON t (a, b);"', () => {
-        assertLocations({
-          beforeCursor: 'CREATE INDEX idx ON t (a, b);',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 29 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE INDEX' },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 21, last_column: 22 }, identifierChain: [{ name: 't' }] },
-            { type: 'column', location: { first_line: 1, last_line: 1, first_column: 24, last_column: 25 }, identifierChain: [{ name: 'a' }], qualified: false, tables: [{ identifierChain: [{ name: 't' }] }] },
-            { type: 'column', location: { first_line: 1, last_line: 1, first_column: 27, last_column: 28 }, identifierChain: [{ name: 'b' }], qualified: false, tables: [{ identifierChain: [{ name: 't' }] }] }
-          ]
-        });
-      });
-
-      it('should report the column location for "COMMENT ON COLUMN t.c IS \'x\';"', () => {
-        assertLocations({
-          beforeCursor: "COMMENT ON COLUMN t.c IS 'x';",
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 29 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 8 }, identifier: 'COMMENT' },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 18, last_column: 19 }, identifierChain: [{ name: 't' }] },
-            { type: 'column', location: { first_line: 1, last_line: 1, first_column: 20, last_column: 21 }, identifierChain: [{ name: 'c' }], qualified: true, tables: [{ identifierChain: [{ name: 't' }] }] }
-          ]
-        });
-      });
-
-      // The INSERT ALL target tables leak into the column resolution of the subquery.
-      it('should only resolve the subquery columns of "INSERT ALL INTO t1 (a) VALUES (1) INTO t2 (a) VALUES (2) SELECT a FROM s;" against s', () => {
-        assertLocations({
-          beforeCursor: 'INSERT ALL INTO t1 (a) VALUES (1) INTO t2 (a) VALUES (2) SELECT a FROM s;',
-          expectedLocations: [
-            { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 73 } },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'INSERT' },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 17, last_column: 19 }, identifierChain: [{ name: 't1' }] },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 40, last_column: 42 }, identifierChain: [{ name: 't2' }] },
-            { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 58, last_column: 64 }, identifier: 'SELECT' },
-            { type: 'selectList', missing: false, location: { first_line: 1, last_line: 1, first_column: 65, last_column: 66 } },
-            { type: 'column', location: { first_line: 1, last_line: 1, first_column: 65, last_column: 66 }, identifierChain: [{ name: 'a' }], qualified: false, tables: [{ identifierChain: [{ name: 's' }] }] },
-            { type: 'table', location: { first_line: 1, last_line: 1, first_column: 72, last_column: 73 }, identifierChain: [{ name: 's' }] },
-            { type: 'whereClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 73, last_column: 73 } },
-            { type: 'limitClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 73, last_column: 73 } }
-          ]
-        });
-      });
-
-      // Partial double quoted identifiers in the select list do not trigger a column suggestion.
-      it('should suggest columns for "SELECT "My Col|" FROM "My Table""', () => {
-        assertAutoComplete({
-          beforeCursor: 'SELECT "My Col',
-          afterCursor: '" FROM "My Table"',
-          expectedResult: {
-            lowerCase: false,
-            suggestColumns: {
-              source: 'select',
-              tables: [{ identifierChain: [{ name: 'My Table' }] }]
-            }
-          }
-        });
+    it('should report CREATE VIEW for "CREATE OR REPLACE VIEW v AS SELECT * FROM t;"', () => {
+      assertLocations({
+        beforeCursor: 'CREATE OR REPLACE VIEW v AS SELECT * FROM t;',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 44 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE VIEW' },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 29, last_column: 35 }, identifier: 'SELECT' },
+          { type: 'selectList', missing: false, location: { first_line: 1, last_line: 1, first_column: 36, last_column: 37 } },
+          { type: 'asterisk', location: { first_line: 1, last_line: 1, first_column: 36, last_column: 37 }, tables: [{ identifierChain: [{ name: 't' }] }] },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 43, last_column: 44 }, identifierChain: [{ name: 't' }] },
+          { type: 'whereClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 44, last_column: 44 } },
+          { type: 'limitClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 44, last_column: 44 } }
+        ]
       });
     });
+
+    it('should report CREATE SYNONYM for "CREATE OR REPLACE SYNONYM syn FOR t;" and "CREATE PUBLIC SYNONYM syn FOR t;"', () => {
+      assertLocations({
+        beforeCursor: 'CREATE OR REPLACE SYNONYM syn FOR t;',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 36 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE SYNONYM' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 35, last_column: 36 }, identifierChain: [{ name: 't' }] }
+        ]
+      });
+      assertLocations({
+        beforeCursor: 'CREATE PUBLIC SYNONYM syn FOR t;',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 32 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE SYNONYM' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 31, last_column: 32 }, identifierChain: [{ name: 't' }] }
+        ]
+      });
+    });
+
+    it('should not report a SELECT statement type for "GRANT SELECT ON t TO u;"', () => {
+      assertLocations({
+        beforeCursor: 'GRANT SELECT ON t TO u;',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 23 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 6 }, identifier: 'GRANT' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 17, last_column: 18 }, identifierChain: [{ name: 't' }] }
+        ]
+      });
+    });
+
+    it('should report column locations for "CREATE INDEX idx ON t (a, b);"', () => {
+      assertLocations({
+        beforeCursor: 'CREATE INDEX idx ON t (a, b);',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 29 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'CREATE INDEX' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 21, last_column: 22 }, identifierChain: [{ name: 't' }] },
+          { type: 'column', location: { first_line: 1, last_line: 1, first_column: 24, last_column: 25 }, identifierChain: [{ name: 'a' }], qualified: false, tables: [{ identifierChain: [{ name: 't' }] }] },
+          { type: 'column', location: { first_line: 1, last_line: 1, first_column: 27, last_column: 28 }, identifierChain: [{ name: 'b' }], qualified: false, tables: [{ identifierChain: [{ name: 't' }] }] }
+        ]
+      });
+    });
+
+    it('should report the column location for "COMMENT ON COLUMN t.c IS \'x\';"', () => {
+      assertLocations({
+        beforeCursor: "COMMENT ON COLUMN t.c IS 'x';",
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 29 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 8 }, identifier: 'COMMENT' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 19, last_column: 20 }, identifierChain: [{ name: 't' }] },
+          { type: 'column', location: { first_line: 1, last_line: 1, first_column: 21, last_column: 22 }, identifierChain: [{ name: 'c' }], qualified: true, tables: [{ identifierChain: [{ name: 't' }] }] }
+        ]
+      });
+    });
+
+    it('should only resolve the subquery columns of "INSERT ALL INTO t1 (a) VALUES (1) INTO t2 (a) VALUES (2) SELECT a FROM s;" against s', () => {
+      assertLocations({
+        beforeCursor: 'INSERT ALL INTO t1 (a) VALUES (1) INTO t2 (a) VALUES (2) SELECT a FROM s;',
+        expectedLocations: [
+          { type: 'statement', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 73 } },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 1, last_column: 7 }, identifier: 'INSERT' },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 17, last_column: 19 }, identifierChain: [{ name: 't1' }] },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 40, last_column: 42 }, identifierChain: [{ name: 't2' }] },
+          { type: 'statementType', location: { first_line: 1, last_line: 1, first_column: 58, last_column: 64 }, identifier: 'SELECT' },
+          { type: 'selectList', missing: false, location: { first_line: 1, last_line: 1, first_column: 65, last_column: 66 } },
+          { type: 'column', location: { first_line: 1, last_line: 1, first_column: 65, last_column: 66 }, identifierChain: [{ name: 'a' }], qualified: false, tables: [{ identifierChain: [{ name: 's' }] }] },
+          { type: 'table', location: { first_line: 1, last_line: 1, first_column: 72, last_column: 73 }, identifierChain: [{ name: 's' }] },
+          { type: 'whereClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 73, last_column: 73 } },
+          { type: 'limitClause', missing: true, location: { first_line: 1, last_line: 1, first_column: 73, last_column: 73 } }
+        ]
+      });
+    });
+
+    it('should suggest columns for "SELECT "My Col|" FROM "My Table""', () => {
+      assertAutoComplete({
+        beforeCursor: 'SELECT "My Col',
+        afterCursor: '" FROM "My Table"',
+        expectedResult: {
+          lowerCase: false,
+          suggestColumns: {
+            source: 'select',
+            tables: [{ identifierChain: [{ name: 'My Table' }] }]
+          }
+        }
+      });
+    });
+    // prettier-ignore-end
   });
 });

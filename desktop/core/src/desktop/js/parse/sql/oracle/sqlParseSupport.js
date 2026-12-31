@@ -74,8 +74,31 @@ const initSqlParser = function (parser) {
   initSharedAutocomplete(parser);
 
   // Oracle statement type refinement on top of the shared implementation.
+  parser.isInGrantOrRevokeStatement = function () {
+    const hasGrantOrRevoke = location =>
+      location &&
+      location.type === 'statementType' &&
+      (location.identifier === 'GRANT' || location.identifier === 'REVOKE');
+    if (parser.yy.locations.some(hasGrantOrRevoke)) {
+      return true;
+    }
+    for (let i = parser.yy.allLocations.length - 1; i >= 0; i--) {
+      const location = parser.yy.allLocations[i];
+      if (!location || location.type === 'statement') {
+        break;
+      }
+      if (hasGrantOrRevoke(location)) {
+        return true;
+      }
+    }
+    return false;
+  };
   const originalAddStatementTypeLocation = parser.addStatementTypeLocation;
   parser.addStatementTypeLocation = function (identifier, location, additionalText) {
+    // A privilege keyword like SELECT in GRANT/REVOKE is not a SELECT statement.
+    if (identifier === 'SELECT' && parser.isInGrantOrRevokeStatement()) {
+      return;
+    }
     const beforeLength = parser.yy.locations.length;
     originalAddStatementTypeLocation(identifier, location, additionalText);
     if (parser.yy.locations.length === beforeLength) {
@@ -177,7 +200,10 @@ const initSqlParser = function (parser) {
     const afterMatch = afterCursor.match(/^[0-9a-zA-Z_]*/);
     const afterPartial = afterMatch ? afterMatch[0] : '';
     const afterSuffix = afterCursor.substring(afterPartial.length);
-    if (afterPartial.length > 0 && /^[^"]*"/.test(afterSuffix)) {
+    if (
+      (result.backtickBefore && afterCursor.startsWith('"')) ||
+      (afterPartial.length > 0 && /^[^"]*"/.test(afterSuffix))
+    ) {
       result.backtickAfter = true;
     }
     return result;
@@ -642,8 +668,13 @@ const initSqlParser = function (parser) {
           ? location.identifierChain.concat()
           : undefined;
 
+        // INSERT target tables are not in scope for the columns of the inserted query.
+        const columnTablePrimaries = tablePrimaries
+          ? tablePrimaries.filter(primary => primary.owner !== 'insert')
+          : tablePrimaries;
+
         parser.expandIdentifierChain({
-          tablePrimaries: tablePrimaries,
+          tablePrimaries: columnTablePrimaries,
           wrapper: location,
           anyOwner: true,
           isColumnWrapper: true,
@@ -1442,7 +1473,7 @@ const initSqlParser = function (parser) {
         last_column: yylloc.first_column + cursorIndex + 1
       };
       const remainder = yytext.substring(cursorIndex + 1);
-      const remainingQuotes = (lexer.upcomingInput().match(new RegExp(quoteChar, 'g')) || [])
+      const remainingQuotes = ((lexer._input || '').match(new RegExp(quoteChar, 'g')) || [])
         .length;
       if (remainingQuotes > 0 && (remainingQuotes & 1) !== 0) {
         parser.yy.missingEndQuote = false;

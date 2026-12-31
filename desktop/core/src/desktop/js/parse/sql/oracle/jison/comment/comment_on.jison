@@ -29,6 +29,11 @@ CommentOn
 CommentObject
  : 'TABLE' SchemaQualifiedTableIdentifier
  | 'COLUMN' ColumnReference
+   {
+     if ($2 && $2.length > 1) {
+       parser.addTablePrimary({ identifierChain: $2.slice(0, -1) });
+     }
+   }
  | 'VIEW' SchemaQualifiedTableIdentifier
  | 'INDEX' SchemaQualifiedTableIdentifier
  | 'SEQUENCE' SchemaQualifiedTableIdentifier

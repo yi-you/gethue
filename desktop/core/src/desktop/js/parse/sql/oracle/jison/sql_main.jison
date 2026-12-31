@@ -961,6 +961,11 @@ NonParenthesizedValueExpressionPrimary_EDIT
        $$ = { types: ['COLREF'], columnReference: $1 };
      }
    }
+ | PartialBacktickedIdentifier
+   {
+     parser.suggestColumns();
+     $$ = { types: ['COLREF'] };
+   }
  ;
 
 ColumnOrArbitraryFunctionRef
