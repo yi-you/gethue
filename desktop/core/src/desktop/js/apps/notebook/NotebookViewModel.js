@@ -30,6 +30,7 @@ import {
 } from 'apps/editor/events';
 import { CONFIG_REFRESHED_TOPIC } from 'config/events';
 import { findEditorConnector, getLastKnownConfig } from 'config/hueConfig';
+import { ASSIST_SOURCE_SELECTED_EVENT } from 'ko/components/assist/events';
 import { getFromLocalStorage, setInLocalStorage } from 'utils/storageUtils';
 import huePubSub from 'utils/huePubSub';
 import changeURL from 'utils/url/changeURL';
@@ -228,6 +229,33 @@ export default class NotebookViewModel {
     } else {
       self.activeSqlSourceType = null;
     }
+
+    huePubSub.subscribe(ASSIST_SOURCE_SELECTED_EVENT, sourceType => {
+      if (!self.editorMode() || !sourceType || self.editorType() === sourceType) {
+        return;
+      }
+      const connector =
+        findEditorConnector(connector => connector.id === sourceType) ||
+        (options.languages && options.languages.find(language => language.type === sourceType));
+      if (!connector) {
+        return;
+      }
+      const notebook = self.selectedNotebook();
+      if (!notebook) {
+        return;
+      }
+      const snippets = notebook.snippets();
+      notebook.selectedSnippet(sourceType);
+      if (snippets.length === 0) {
+        self.editorType(sourceType);
+        self.newNotebook(sourceType);
+        return;
+      }
+      notebook.type('query-' + sourceType);
+      snippets.forEach(snippet => snippet.type(sourceType));
+      self.editorType(sourceType);
+      huePubSub.publish(ACTIVE_SNIPPET_CONNECTOR_CHANGED_EVENT, connector);
+    });
 
     self.displayCombinedContent = function () {
       if (!self.selectedNotebook()) {

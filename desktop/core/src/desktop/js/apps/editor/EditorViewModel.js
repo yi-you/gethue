@@ -28,6 +28,7 @@ import ChartTransformers from 'apps/notebook/chartTransformers';
 import { CONFIG_REFRESHED_TOPIC, GET_KNOWN_CONFIG_TOPIC } from 'config/events';
 import { findEditorConnector, getLastKnownConfig } from 'config/hueConfig';
 import { GLOBAL_INFO_TOPIC } from 'reactComponents/GlobalAlert/events';
+import { ASSIST_SOURCE_SELECTED_EVENT } from 'ko/components/assist/events';
 import huePubSub from 'utils/huePubSub';
 import { getFromLocalStorage, setInLocalStorage } from 'utils/storageUtils';
 import UUID from 'utils/string/UUID';
@@ -105,6 +106,21 @@ export default class EditorViewModel {
     });
 
     this.lastNotifiedDialect = undefined;
+
+    huePubSub.subscribe(ASSIST_SOURCE_SELECTED_EVENT, sourceType => {
+      if (!this.editorMode() || !sourceType) {
+        return;
+      }
+      const connector = findEditorConnector(connector => connector.id === sourceType);
+      if (!connector) {
+        return;
+      }
+      this.withActiveSnippet(snippet => {
+        if (snippet && snippet.connector()?.id !== connector.id) {
+          snippet.connector(connector);
+        }
+      });
+    });
 
     this.combinedContent = ko.observable();
     this.isPresentationModeEnabled = ko.pureComputed(

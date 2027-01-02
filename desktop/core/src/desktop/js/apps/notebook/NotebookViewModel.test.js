@@ -14,7 +14,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import * as ko from 'knockout';
+
 import NotebookViewModel from './NotebookViewModel';
+import { ASSIST_SOURCE_SELECTED_EVENT } from 'ko/components/assist/events';
+import huePubSub from 'utils/huePubSub';
+import changeURL from 'utils/url/changeURL';
 import changeURLParameter from 'utils/url/changeURLParameter';
 
 describe('NotebookViewModel.js', () => {
@@ -35,5 +40,41 @@ describe('NotebookViewModel.js', () => {
     vm.init();
 
     expect(spy).toHaveBeenCalledWith('234');
+  });
+
+  it('should switch editor type and URL when an assist source is selected', () => {
+    changeURL('/hue/editor/?type=hive');
+    const vm = new NotebookViewModel({
+      huePubSubId: 'test-assist-source',
+      editor_type: 'hive',
+      mode: 'editor',
+      languages: [
+        { type: 'hive', name: 'Hive', interface: 'hiveserver2' },
+        { type: 'oracle', name: 'Oracle', interface: 'sqlalchemy' }
+      ],
+      snippetViewSettings: { default: { sqlDialect: true }, hive: {}, oracle: {} }
+    });
+    const snippet = { type: ko.observable('hive') };
+    const notebook = {
+      type: ko.observable('query-hive'),
+      selectedSnippet: ko.observable('hive'),
+      snippets: () => [snippet],
+      fetchHistory: jest.fn(),
+      isPresentationMode: () => false,
+      isHidingCode: () => false,
+      canWrite: () => true,
+      isSaved: () => false,
+      isHistory: () => false,
+      parentSavedQueryUuid: () => null
+    };
+    vm.selectedNotebook(notebook);
+
+    huePubSub.publish(ASSIST_SOURCE_SELECTED_EVENT, 'oracle');
+
+    expect(vm.editorType()).toBe('oracle');
+    expect(notebook.type()).toBe('query-oracle');
+    expect(notebook.selectedSnippet()).toBe('oracle');
+    expect(snippet.type()).toBe('oracle');
+    expect(window.location.search).toBe('?type=oracle');
   });
 });

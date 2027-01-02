@@ -23,6 +23,7 @@ import {
   ASSIST_GET_DATABASE_EVENT,
   ASSIST_GET_SOURCE_EVENT,
   ASSIST_IS_DB_PANEL_READY_EVENT,
+  ASSIST_SOURCE_SELECTED_EVENT,
   ASSIST_SET_DATABASE_EVENT,
   ASSIST_SET_SOURCE_EVENT,
   ASSIST_SHOW_SOLR_EVENT,
@@ -403,7 +404,7 @@ const TEMPLATE =
     <div class="assist-flex-fill">
       <ul class="assist-tables" data-bind="foreach: sources">
         <li class="assist-table">
-          <a class="assist-table-link" href="javascript: void(0);" data-bind="click: function () { $parent.selectedSource($data); }"><i class="fa fa-fw fa-server muted valign-middle"></i> <span data-bind="text: name"></span></a>
+          <a class="assist-table-link" href="javascript: void(0);" data-bind="click: function () { $parent.selectSource($data); }"><i class="fa fa-fw fa-server muted valign-middle"></i> <span data-bind="text: name"></span></a>
         </li>
       </ul>
     </div>
@@ -775,6 +776,14 @@ class AssistDbPanel {
           });
       }
     });
+  }
+
+  selectSource(source) {
+    const changed = this.selectedSource() !== source;
+    this.selectedSource(source);
+    if (changed && source && source.sourceType) {
+      huePubSub.publish(ASSIST_SOURCE_SELECTED_EVENT, source.sourceType);
+    }
   }
 
   back() {
